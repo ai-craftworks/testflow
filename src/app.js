@@ -88,6 +88,7 @@ const plansRouter = require('./routes/testplans');
 const runsRouter = require('./routes/testruns');
 const uploadsRouter = require('./routes/uploads');
 const issuesRouter = require('./routes/issues');
+const settingsRouter = require('./routes/settings');
 
 app.use('/', projectsRouter);
 app.use('/projects/:projectSlug/repos', reposRouter);
@@ -96,6 +97,7 @@ app.use('/projects/:projectSlug/repos/:repoSlug/plans', plansRouter);
 app.use('/projects/:projectSlug/repos/:repoSlug/runs', runsRouter);
 app.use('/upload', uploadsRouter);
 app.use('/projects/:projectSlug/issues', issuesRouter);
+app.use('/settings', settingsRouter);
 
 // 404
 app.use((req, res) => res.status(404).render('404', { title: 'Not Found' }));

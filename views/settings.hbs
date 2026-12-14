@@ -1,0 +1,146 @@
+<div class="page-title-row settings-title-row">
+  <div>
+    <h1>Settings</h1>
+    <p>Tune the look and feel of TestFlow. Preferences are saved in this browser.</p>
+  </div>
+  <button type="button" class="btn btn-secondary" id="reset-settings">
+    <i class="bi bi-arrow-counterclockwise"></i> Reset defaults
+  </button>
+</div>
+
+<section class="card settings-card">
+  <div class="card-header">
+    <h3><i class="bi bi-palette"></i> Appearance</h3>
+    <div class="segmented" id="mode-switch" role="group" aria-label="Color mode">
+      <button type="button" class="segmented-btn" data-mode="light">
+        <i class="bi bi-sun"></i> Light
+      </button>
+      <button type="button" class="segmented-btn" data-mode="dark">
+        <i class="bi bi-moon-stars"></i> Dark
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="settings-section-head">
+      <div>
+        <h4>Color theme</h4>
+        <p><span id="theme-count">21</span> themes with light and dark variants. Changes apply instantly.</p>
+      </div>
+      <span class="settings-saved" id="settings-saved" aria-live="polite"></span>
+    </div>
+    <div class="theme-grid" id="theme-grid" role="group" aria-label="Color themes"></div>
+  </div>
+</section>
+
+<div class="settings-split">
+  <section class="card settings-card">
+    <div class="card-header">
+      <h3><i class="bi bi-fonts"></i> Typography</h3>
+    </div>
+    <div class="card-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="font-input">Interface font</label>
+          <div class="font-control">
+            <input class="form-control" id="font-input" autocomplete="off" spellcheck="false" placeholder="e.g. Segoe UI">
+            <button type="button" class="btn btn-secondary" id="browse-ui-font">
+              <i class="bi bi-search"></i> Browse
+            </button>
+          </div>
+          <div class="form-hint">Applies to the whole interface.</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="mono-input">Code font</label>
+          <div class="font-control">
+            <input class="form-control" id="mono-input" autocomplete="off" spellcheck="false" placeholder="e.g. Cascadia Code">
+            <button type="button" class="btn btn-secondary" id="browse-mono-font">
+              <i class="bi bi-search"></i> Browse
+            </button>
+          </div>
+          <div class="form-hint">Used by code blocks and the code editor.</div>
+        </div>
+      </div>
+
+      <div class="font-browser" id="font-browser" hidden>
+        <div class="font-browser-head">
+          <input type="search" class="form-control" id="font-search" placeholder="Search fonts…" aria-label="Search fonts">
+          <button type="button" class="btn btn-secondary btn-sm" id="scan-fonts">
+            <i class="bi bi-cpu"></i> Scan installed fonts
+          </button>
+          <span class="settings-saved" id="font-status" aria-live="polite"></span>
+        </div>
+        <div class="font-list" id="font-list"></div>
+        <p class="form-hint">
+          Browsers hide the system font list by default. <strong>Scan</strong> works in Chrome and Edge
+          (you will be asked for permission); elsewhere pick a common font or type any family name.
+        </p>
+      </div>
+
+      <div class="settings-sliders">
+        <div class="settings-slider">
+          <label for="base-size">Base font size</label>
+          <input type="range" id="base-size" min="12" max="20" step="1">
+          <output class="settings-value" id="base-size-value">15px</output>
+        </div>
+        <div class="settings-slider">
+          <label for="code-size">Code font size</label>
+          <input type="range" id="code-size" min="11" max="18" step="1">
+          <output class="settings-value" id="code-size-value">13px</output>
+        </div>
+      </div>
+
+      <div class="type-preview">
+        <div class="type-preview-title">Build confidence with every run.</div>
+        <p class="type-preview-text">
+          The quick brown fox jumps over the lazy dog. Preview how your font and sizes read across the interface.
+        </p>
+        <div class="type-preview-row">
+          <span class="type-preview-code">npm start</span>
+          <span class="badge badge-green">Passed</span>
+          <span class="badge badge-orange">High priority</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="card settings-card">
+    <div class="card-header">
+      <h3><i class="bi bi-eye"></i> Live preview</h3>
+    </div>
+    <div class="card-body">
+      <div class="preview-kicker">Test run</div>
+      <div class="preview-title">Sprint 12 — Checkout</div>
+      <p class="preview-text">A quick sample of the components used throughout TestFlow.</p>
+
+      <div class="preview-actions">
+        <button class="btn btn-primary btn-sm" type="button">Primary</button>
+        <button class="btn btn-secondary btn-sm" type="button">Secondary</button>
+        <button class="btn btn-ghost btn-sm" type="button">Ghost</button>
+      </div>
+
+      <div class="preview-badges">
+        <span class="status-badge passed">Passed</span>
+        <span class="status-badge failed">Failed</span>
+        <span class="status-badge blocked">Blocked</span>
+        <span class="status-badge pending">Pending</span>
+      </div>
+
+      <div class="preview-field">
+        <label class="form-label" for="preview-input">Sample input</label>
+        <input class="form-control" id="preview-input" placeholder="Search test cases…">
+      </div>
+
+      <div class="progress-stacked preview-progress" aria-hidden="true">
+        <span class="seg seg-passed" style="width:52%"></span>
+        <span class="seg seg-failed" style="width:16%"></span>
+        <span class="seg seg-blocked" style="width:10%"></span>
+        <span class="seg seg-skipped" style="width:8%"></span>
+        <span class="seg seg-pending" style="width:14%"></span>
+      </div>
+
+      <p class="preview-note"><i class="bi bi-info-circle"></i> Preferences are saved in this browser.</p>
+    </div>
+  </aside>
+</div>
+
+<script src="/js/settings.js"></script>

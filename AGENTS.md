@@ -41,6 +41,15 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 - Rich-text notes use `document.execCommand`; hidden inputs are synced on `input`. Images upload via `/upload/image` (≤10 MB) and videos via `/upload/video` (≤200 MB) into `public/images/uploads/`.
 - "PDF export" (`/runs/:id/pdf`) is just an HTML print view (`?autoprint=1`); there is no PDF library.
 
+## Settings, themes and typography
+
+- `/settings` is rendered by `src/routes/settings.js` + `views/settings.hbs`; behavior lives in `public/js/settings.js`.
+- `public/js/themes.js` owns every palette and is loaded in `<head>` so saved preferences apply before first paint. Preferences are per-browser in `localStorage` under `testflow.settings.v1` — they are intentionally not stored in the DB.
+- Add a theme by adding a `THEMES` entry with both `variants.light` and `variants.dark` (18 base colors; order documented above `P(...)` in the file). Derived dims, gradients and contrast colors come from `buildVars()`; don't hardcode theme colors in CSS.
+- CSS should consume semantic tokens (`--bg`, `--surface`, `--text*`, `--accent*`, `--green`, etc.). For text on colored fills use `--on-accent` / `--on-green` / `--on-red` / … rather than `#fff`.
+- Font settings drive `--font`, `--mono`, the root `font-size` and `--code-size`. System font enumeration uses Chromium's Local Font Access API (`queryLocalFonts`) behind the "Scan installed fonts" button, with a curated fallback; it is not available in Firefox/Safari.
+- CodeMirror follows the mode via the `testflow:settings` event (`dracula` dark / `eclipse` light).
+
 ## Scope notes
 
 - No auth by design — local/trusted use only. Don't expose publicly.

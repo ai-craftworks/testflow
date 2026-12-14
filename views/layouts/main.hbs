@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{title}} — TestFlow</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f7ef8'/%3E%3Cpath d='M9 16l4 4 10-10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap"
@@ -12,7 +13,9 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/theme/dracula.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/theme/eclipse.min.css">
   <link rel="stylesheet" href="/css/main.css">
+  <script src="/js/themes.js"></script>
 </head>
 
 <body>
@@ -34,6 +37,9 @@
           {{/if}}
         </span>
         {{/if}}
+        <a href="/settings" class="nav-icon-btn{{#if (eq title 'Settings')}} active{{/if}}" title="Settings" aria-label="Settings">
+          <i class="bi bi-gear"></i>
+        </a>
       </div>
     </div>
   </nav>
@@ -45,6 +51,7 @@
   <script src="/js/main.js"></script>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/addon/mode/simple.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/javascript/javascript.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/python/python.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.17/mode/clike/clike.min.js"></script>
@@ -80,7 +87,7 @@
       const mode = CM_MODES[lang] || null;
       const cm = CodeMirror.fromTextArea(textarea, {
         mode: mode,
-        theme: 'dracula',
+        theme: document.documentElement.dataset.mode === 'dark' ? 'dracula' : 'eclipse',
         lineNumbers: true,
         matchBrackets: true,
         autoCloseBrackets: true,
@@ -105,6 +112,12 @@
 
     // Init all code editors currently in DOM
     document.querySelectorAll('.code-editor').forEach(initCodeEditor);
+
+    // Follow the light/dark appearance chosen in Settings.
+    window.addEventListener('testflow:settings', function (event) {
+      var targetTheme = event.detail && event.detail.mode === 'dark' ? 'dracula' : 'eclipse';
+      cmInstances.forEach(function (cm) { cm.setOption('theme', targetTheme); });
+    });
 
     // Re-init when a modal opens (editors inside modals need refresh)
     document.addEventListener('click', function (e) {
@@ -140,7 +153,20 @@
     // Use Prism as fallback for display blocks since runMode needs extra addon
     // Load Prism just for display blocks
   </script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <link id="prism-theme" rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+  <script>
+    // Match Prism's code-block palette to the selected light/dark mode.
+    (function () {
+      var link = document.getElementById('prism-theme');
+      var lightHref = 'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css';
+      var darkHref = 'https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css';
+      function syncPrismTheme() {
+        link.href = document.documentElement.dataset.mode === 'dark' ? darkHref : lightHref;
+      }
+      syncPrismTheme();
+      window.addEventListener('testflow:settings', syncPrismTheme);
+    })();
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
   <script>

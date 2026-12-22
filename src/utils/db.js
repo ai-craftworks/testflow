@@ -225,6 +225,7 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS issues (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    repository_id INTEGER REFERENCES repositories(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     description TEXT,
     type TEXT DEFAULT 'bug',
@@ -250,6 +251,13 @@ const SCHEMA = `
     issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
     UNIQUE(test_run_id, issue_id)
   );
+  CREATE TABLE IF NOT EXISTS test_case_issues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_id INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    test_case_id INTEGER NOT NULL REFERENCES test_cases(id) ON DELETE CASCADE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(issue_id, test_case_id)
+  );
 `;
 
 async function initDb() {
@@ -260,6 +268,12 @@ async function initDb() {
   SCHEMA.split(';').map(s => s.trim()).filter(Boolean).forEach(stmt => {
     try { db._raw.run(stmt + ';'); } catch(e) { /* table exists */ }
   });
+  // Tiny inline migration for existing databases created before repository-level issues.
+  const issueCols = db._raw.exec('PRAGMA table_info(issues)');
+  const hasRepoCol = issueCols.length && issueCols[0].values.some(row => row[1] === 'repository_id');
+  if (!hasRepoCol) {
+    try { db._raw.run('ALTER TABLE issues ADD COLUMN repository_id INTEGER REFERENCES repositories(id) ON DELETE CASCADE'); } catch (e) { /* ignore */ }
+  }
   saveDb(db._raw);
   db._raw.close();
   console.log('✅ Database initialised at', DB_PATH);

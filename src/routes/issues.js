@@ -16,27 +16,42 @@ router.get('/', (req, res) => {
   if (!project) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
 
   const issues = db.prepare(`
-    SELECT i.*, COUNT(ds.id) as step_count
+    SELECT i.*,
+      r.name as repo_name, r.slug as repo_slug,
+      COUNT(DISTINCT ds.id) as step_count,
+      COUNT(DISTINCT tci.test_case_id) as case_count,
+      COUNT(DISTINCT tri.test_run_id) as run_count
     FROM issues i
+    LEFT JOIN repositories r ON r.id = i.repository_id
     LEFT JOIN debug_steps ds ON ds.issue_id = i.id
+    LEFT JOIN test_case_issues tci ON tci.issue_id = i.id
+    LEFT JOIN test_run_issues tri ON tri.issue_id = i.id
     WHERE i.project_id = ?
     GROUP BY i.id
     ORDER BY i.created_at DESC
   `).all(project.id);
+  const repos = db.prepare('SELECT id, name FROM repositories WHERE project_id = ? ORDER BY name').all(project.id);
 
   db.close();
-  res.render('issues/index', { project, issues, issueTypes: ISSUE_TYPES, title: `Issues — ${project.name}` });
+  res.render('issues/index', { project, issues, repos, issueTypes: ISSUE_TYPES, title: `Issues — ${project.name}` });
 });
 
 // Create issue
 router.post('/', (req, res) => {
-  const { title, description, type } = req.body;
+  const { title, description, type, repository_id } = req.body;
   if (!title) return res.redirect(`/projects/${req.params.projectSlug}/issues`);
   const db = getDb();
   const project = getProject(db, req.params.projectSlug);
   if (!project) { db.close(); return res.redirect('/'); }
-  const result = db.prepare('INSERT INTO issues (project_id, title, description, type) VALUES (?,?,?,?) RETURNING id')
-    .get(project.id, title, description || null, type || 'bug');
+
+  let repo = null;
+  if (repository_id) {
+    repo = db.prepare('SELECT * FROM repositories WHERE id = ? AND project_id = ?').get(repository_id, project.id);
+    if (!repo) { db.close(); return res.redirect(`/projects/${req.params.projectSlug}/issues`); }
+  }
+
+  const result = db.prepare('INSERT INTO issues (project_id, repository_id, title, description, type) VALUES (?,?,?,?,?) RETURNING id')
+    .get(project.id, repo ? repo.id : null, title, description || null, type || 'bug');
   db.close();
   res.redirect(`/projects/${req.params.projectSlug}/issues/${result.id}`);
 });
@@ -47,10 +62,33 @@ router.get('/:issueId', (req, res) => {
   const project = getProject(db, req.params.projectSlug);
   if (!project) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
 
-  const issue = db.prepare('SELECT * FROM issues WHERE id = ? AND project_id = ?').get(req.params.issueId, project.id);
+  const issue = db.prepare(`
+    SELECT i.*, r.name as repo_name, r.slug as repo_slug
+    FROM issues i
+    LEFT JOIN repositories r ON r.id = i.repository_id
+    WHERE i.id = ? AND i.project_id = ?
+  `).get(req.params.issueId, project.id);
   if (!issue) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
 
+  const repo = issue.repository_id
+    ? db.prepare('SELECT * FROM repositories WHERE id = ? AND project_id = ?').get(issue.repository_id, project.id)
+    : null;
+  const groups = repo
+    ? db.prepare('SELECT * FROM test_groups WHERE repository_id = ? ORDER BY name').all(repo.id)
+    : [];
+
   const steps = db.prepare('SELECT * FROM debug_steps WHERE issue_id = ? ORDER BY sort_order, created_at').all(issue.id);
+
+  // Tagged test cases
+  const linkedCases = db.prepare(`
+    SELECT tc.*, tg.name as group_name, r.name as repo_name, r.slug as repo_slug
+    FROM test_case_issues tci
+    JOIN test_cases tc ON tc.id = tci.test_case_id
+    JOIN repositories r ON r.id = tc.repository_id
+    LEFT JOIN test_groups tg ON tg.id = tc.group_id
+    WHERE tci.issue_id = ?
+    ORDER BY tc.priority, tc.title
+  `).all(issue.id);
 
   // Linked test runs
   const linkedRuns = db.prepare(`
@@ -63,7 +101,10 @@ router.get('/:issueId', (req, res) => {
   `).all(issue.id);
 
   db.close();
-  res.render('issues/show', { project, issue, steps, linkedRuns, issueTypes: ISSUE_TYPES, issueStatuses: ISSUE_STATUSES, title: issue.title });
+  res.render('issues/show', {
+    project, repo, groups, issue, steps, linkedCases, linkedRuns,
+    issueTypes: ISSUE_TYPES, issueStatuses: ISSUE_STATUSES, title: issue.title,
+  });
 });
 
 // Update issue

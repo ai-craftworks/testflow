@@ -72,6 +72,7 @@
     <button class="tab-btn active" data-tab="tab-cases">Test Cases <span class="badge badge-gray" style="margin-left:4px" id="tab-cases-count">{{testCases.length}}</span></button>
     <button class="tab-btn" data-tab="tab-plans">Test Plans <span class="badge badge-gray" style="margin-left:4px">{{testPlans.length}}</span></button>
     <button class="tab-btn" data-tab="tab-runs">Test Runs <span class="badge badge-gray" style="margin-left:4px">{{testRuns.length}}</span></button>
+    <button class="tab-btn" data-tab="tab-issues">Issues <span class="badge badge-gray" style="margin-left:4px">{{repoIssues.length}}</span></button>
   </div>
 
   <!-- Test Cases Tab -->
@@ -256,6 +257,85 @@
       <p>Start a test run to execute test cases</p>
     </div>
     {{/if}}
+  </div>
+
+  <!-- Issues Tab -->
+  <div class="tab-panel" id="tab-issues">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px">
+      <button class="btn btn-primary btn-sm" data-modal="modal-new-repo-issue"><i class="bi bi-plus-lg"></i> New Issue</button>
+    </div>
+    {{#if repoIssues.length}}
+    <div class="card">
+      <div class="table-wrap">
+        <table class="table table-sm">
+          <thead><tr>
+            <th class="col-order">S.No</th><th>Title</th><th>Type</th><th>Status</th><th>Test Cases</th><th>Test Runs</th><th>Created</th><th></th>
+          </tr></thead>
+          <tbody>
+          {{#each repoIssues}}
+          <tr>
+            <td class="col-order">{{add @index 1}}</td>
+            <td>
+              <a href="/projects/{{../project.slug}}/issues/{{id}}" style="font-weight:500">{{title}}</a>
+              {{#if description}}<div style="font-size:0.78rem;color:var(--text-3);margin-top:2px">{{truncate description 60}}</div>{{/if}}
+            </td>
+            <td><span class="issue-type-badge {{issueTypeClass type}}">{{issueTypeLabel type}}</span></td>
+            <td><span class="issue-status-badge {{issueStatusClass status}}">{{issueStatusLabel status}}</span></td>
+            <td><span class="badge badge-gray">{{case_count}}</span></td>
+            <td><span class="badge badge-gray">{{run_count}}</span></td>
+            <td style="color:var(--text-3);font-size:0.82rem">{{formatDate created_at}}</td>
+            <td><a href="/projects/{{../project.slug}}/issues/{{id}}" class="btn btn-ghost btn-sm">Open</a></td>
+          </tr>
+          {{/each}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {{else}}
+    <div class="empty-state">
+      <div class="empty-state-icon"><i class="bi bi-bug"></i></div>
+      <h3>No issues in this repository</h3>
+      <p>Create an issue to track bugs and tag test cases to it</p>
+    </div>
+    {{/if}}
+  </div>
+</div>
+
+<!-- New Repository Issue Modal -->
+<div class="modal-overlay" id="modal-new-repo-issue">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2>New Issue</h2>
+      <button class="modal-close" data-close-modal="modal-new-repo-issue"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <form action="/projects/{{project.slug}}/issues" method="POST">
+      <input type="hidden" name="repository_id" value="{{repo.id}}">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Title *</label>
+          <input class="form-control" name="title" placeholder="e.g. Login button unresponsive on mobile" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <select class="form-control" name="type">
+            <option value="bug">Bug</option>
+            <option value="feature">Feature</option>
+            <option value="improvement">Improvement</option>
+            <option value="task">Task</option>
+            <option value="question">Question</option>
+            <option value="documentation">Documentation</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" name="description" rows="3" placeholder="Describe the issue…"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-new-repo-issue">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Issue</button>
+      </div>
+    </form>
   </div>
 </div>
 

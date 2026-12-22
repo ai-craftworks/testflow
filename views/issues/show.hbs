@@ -1,33 +1,92 @@
 <div class="page-title-row">
   <div>
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
       <span class="issue-type-badge {{issueTypeClass issue.type}}">{{issueTypeLabel issue.type}}</span>
       <span class="issue-status-badge {{issueStatusClass issue.status}}">{{issueStatusLabel issue.status}}</span>
       <span style="font-size:0.82rem;color:var(--text-3)">{{formatDate issue.created_at}}</span>
+      {{#if repo}}
+      <a href="/projects/{{project.slug}}/repos/{{repo.slug}}" style="display:inline-flex;align-items:center;gap:4px;font-size:0.8rem;color:var(--text-2)"><i class="bi bi-folder2"></i> {{repo.name}}</a>
+      {{/if}}
     </div>
     <h1>{{issue.title}}</h1>
     {{#if issue.description}}<p style="color:var(--text-2);margin-top:4px">{{issue.description}}</p>{{/if}}
   </div>
   <div class="btn-group">
     <button class="btn btn-secondary" data-modal="modal-edit-issue"><i class="bi bi-pencil"></i> Edit</button>
-    <button class="btn btn-primary" data-modal="modal-new-step">+ Add Debug Step</button>
+    {{#if repo}}
+    <button class="btn btn-primary" data-modal="modal-new-issue-case"><i class="bi bi-plus-lg"></i> New Test Case</button>
+    {{/if}}
+    <button class="btn btn-secondary" data-modal="modal-new-step"><i class="bi bi-plus-lg"></i> Add Debug Step</button>
   </div>
 </div>
 
-<!-- Linked Runs -->
-{{#if linkedRuns.length}}
+<!-- Tagged Test Cases -->
 <div class="card" style="margin-bottom:20px">
-  <div class="card-header"><h3>Linked Test Runs</h3></div>
+  <div class="card-header">
+    <h3><i class="bi bi-clipboard-check"></i> Tagged Test Cases <span class="badge badge-gray" style="margin-left:6px">{{linkedCases.length}}</span></h3>
+    {{#if repo}}
+    <button class="btn btn-secondary btn-sm" data-modal="modal-new-issue-case"><i class="bi bi-plus-lg"></i> New Test Case</button>
+    {{/if}}
+  </div>
+  {{#if linkedCases.length}}
+  <div class="table-wrap">
+    <table class="table table-sm">
+      <thead><tr>
+        <th class="col-order">S.No</th><th>Test Case</th><th>Priority</th><th>Type</th><th>Status</th><th class="col-group">Group</th><th></th>
+      </tr></thead>
+      <tbody>
+      {{#each linkedCases}}
+      <tr>
+        <td class="col-order">{{add @index 1}}</td>
+        <td>
+          <a href="/projects/{{../project.slug}}/repos/{{repo_slug}}/cases/{{id}}" style="font-weight:500">{{title}}</a>
+          {{#if tags}}<div style="font-size:0.75rem;color:var(--text-3);margin-top:2px">{{tags}}</div>{{/if}}
+        </td>
+        <td><span class="priority-badge {{priority}}"><span class="priority-dot {{priority}}"></span>{{capitalize priority}}</span></td>
+        <td><span class="badge badge-gray">{{typeLabel type}}</span></td>
+        <td><span class="status-badge {{status}}">{{capitalize status}}</span></td>
+        <td class="col-group"><span class="text-muted">{{or group_name '—'}}</span></td>
+        <td><a href="/projects/{{../project.slug}}/repos/{{repo_slug}}/cases/{{id}}" class="btn btn-ghost btn-sm">Open</a></td>
+      </tr>
+      {{/each}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-state" style="padding:22px">
+    <h3 style="font-size:0.9rem">No test cases tagged yet</h3>
+    {{#if repo}}
+    <p>Create a test case from this issue and it will be tagged automatically.</p>
+    {{else}}
+    <p>This is a project-wide issue. Assign it to a repository to tag test cases.</p>
+    {{/if}}
+  </div>
+  {{/if}}
+</div>
+
+<!-- Tagged Test Runs -->
+<div class="card" style="margin-bottom:20px">
+  <div class="card-header">
+    <h3><i class="bi bi-diagram-3"></i> Tagged Test Runs <span class="badge badge-gray" style="margin-left:6px">{{linkedRuns.length}}</span></h3>
+  </div>
+  {{#if linkedRuns.length}}
   <div class="card-body" style="display:flex;gap:10px;flex-wrap:wrap">
     {{#each linkedRuns}}
     <a href="/projects/{{../project.slug}}/repos/{{repo_slug}}/runs/{{id}}"
        style="display:inline-flex;align-items:center;gap:6px;font-size:0.85rem;padding:4px 10px;background:var(--accent-dim);color:var(--accent);border-radius:99px;text-decoration:none">
-      <i class="bi bi-diagram-3"></i> {{name}} <span style="font-size:0.72rem;color:var(--text-3)">{{repo_name}}</span>
+      <i class="bi bi-diagram-3"></i> {{name}}
+      <span class="status-badge {{status}}" style="font-size:0.66rem">{{statusLabel status}}</span>
+      <span style="font-size:0.72rem;color:var(--text-3)">{{repo_name}}</span>
     </a>
     {{/each}}
   </div>
+  {{else}}
+  <div class="empty-state" style="padding:22px">
+    <h3 style="font-size:0.9rem">No test runs tagged yet</h3>
+    <p>Link this issue when creating a test run.</p>
+  </div>
+  {{/if}}
 </div>
-{{/if}}
 
 <!-- Debug Steps -->
 <div class="section">
@@ -247,6 +306,98 @@
     </form>
   </div>
 </div>
+
+{{#if repo}}
+<!-- New Test Case (tagged to this issue) Modal -->
+<div class="modal-overlay" id="modal-new-issue-case">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2>New Test Case</h2>
+      <button class="modal-close" data-close-modal="modal-new-issue-case"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <form action="/projects/{{project.slug}}/repos/{{repo.slug}}/cases" method="POST">
+      <input type="hidden" name="issue_id" value="{{issue.id}}">
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Title *</label>
+          <input class="form-control" name="title" placeholder="e.g. User can add item to cart" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Priority</label>
+            <select class="form-control" name="priority">
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Type</label>
+            <select class="form-control" name="type">
+              <option value="functional" selected>Functional</option>
+              <option value="regression">Regression</option>
+              <option value="smoke">Smoke</option>
+              <option value="performance">Performance</option>
+              <option value="security">Security</option>
+              <option value="usability">Usability</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Group</label>
+            <select class="form-control" name="group_id">
+              <option value="">— Ungrouped —</option>
+              {{#each groups}}
+              <option value="{{id}}">{{name}}</option>
+              {{/each}}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Status</label>
+            <select class="form-control" name="status">
+              <option value="active" selected>Active</option>
+              <option value="draft">Draft</option>
+              <option value="deprecated">Deprecated</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">URL</label>
+          <input class="form-control" name="url" placeholder="https://...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-control" name="description" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Preconditions</label>
+          <textarea class="form-control" name="preconditions" rows="2" placeholder="What must be set up before running this test?"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Steps</label>
+          <textarea class="form-control" name="steps" rows="4" placeholder="1. Navigate to...&#10;2. Click on...&#10;3. Verify that..."></textarea>
+          <div class="form-hint">Enter each step on a new line</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expected Result</label>
+          <textarea class="form-control" name="expected_result" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tags</label>
+          <input class="form-control" name="tags" placeholder="login, auth, regression (comma-separated)">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="modal-new-issue-case">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Test Case</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{/if}}
 
 <!-- Edit Issue Modal -->
 <div class="modal-overlay" id="modal-edit-issue">

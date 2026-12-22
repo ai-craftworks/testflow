@@ -48,6 +48,82 @@ router.post('/', (req, res) => {
   res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
 });
 
+// Export test cases (all grouped, or selected ids) as a print/PDF view
+router.get('/export/pdf', (req, res) => {
+  const db = getDb();
+  const c = ctx(db, req.params.projectSlug, req.params.repoSlug);
+  if (!c) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
+
+  const scope = req.query.scope === 'selected' ? 'selected' : 'all';
+  let ids = [];
+  if (scope === 'selected') {
+    let raw = req.query.ids;
+    if (raw === undefined) raw = [];
+    if (!Array.isArray(raw)) raw = [raw];
+    ids = [...new Set(raw
+      .flatMap(v => String(v).split(','))
+      .map(v => Number(v))
+      .filter(n => Number.isInteger(n) && n > 0))];
+    if (!ids.length) {
+      db.close();
+      return res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
+    }
+  }
+
+  const groups = db.prepare('SELECT * FROM test_groups WHERE repository_id = ? ORDER BY name').all(c.repo.id);
+  const baseQuery = `
+    SELECT tc.*, tg.name as group_name
+    FROM test_cases tc
+    LEFT JOIN test_groups tg ON tg.id = tc.group_id
+    WHERE tc.repository_id = ?
+  `;
+  let testCases;
+  if (scope === 'selected') {
+    const placeholders = ids.map(() => '?').join(',');
+    testCases = db.prepare(`${baseQuery} AND tc.id IN (${placeholders}) ORDER BY tc.priority, tc.title`)
+      .all(c.repo.id, ...ids);
+  } else {
+    testCases = db.prepare(`${baseQuery} ORDER BY tc.priority, tc.title`).all(c.repo.id);
+  }
+
+  if (scope === 'selected' && !testCases.length) {
+    db.close();
+    return res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
+  }
+
+  // Parse newline-separated steps and comma-separated tags before grouping.
+  testCases.forEach(tc => {
+    tc.stepsList = tc.steps
+      ? String(tc.steps).split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)
+      : [];
+    tc.tagsList = tc.tags
+      ? String(tc.tags).split(',').map(tag => tag.trim()).filter(Boolean)
+      : [];
+  });
+
+  const grouped = groups.map(g => ({
+    name: g.name,
+    description: g.description,
+    cases: testCases.filter(tc => String(tc.group_id) === String(g.id)),
+  })).filter(g => g.cases.length > 0);
+  const ungrouped = testCases.filter(tc => !tc.group_id);
+  const sections = grouped.slice();
+  if (ungrouped.length) sections.push({ name: 'Ungrouped', description: null, cases: ungrouped });
+
+  db.close();
+  res.render('testcases/pdf', {
+    project: c.project,
+    repo: c.repo,
+    sections,
+    total: testCases.length,
+    groupCount: grouped.length,
+    selectionMode: scope,
+    generatedAt: new Date().toISOString(),
+    title: `${c.repo.name} — Test Cases`,
+    layout: false,
+  });
+});
+
 // Show test case
 router.get('/:caseId', (req, res) => {
   const db = getDb();

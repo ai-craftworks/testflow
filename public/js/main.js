@@ -513,8 +513,12 @@ document.querySelectorAll('.code-lang-select').forEach(function(sel) {
         tr.className = 'case-row';
         tr.dataset.caseId = tc.id;
         tr.dataset.groupId = tc.group_id ? String(tc.group_id) : 'ungrouped';
+        tr.dataset.groupName = tc.group_name || '';
         tr.dataset.title = tc.title || '';
         tr.dataset.tags = tc.tags || '';
+        tr.dataset.priority = tc.priority || 'medium';
+        tr.dataset.type = tc.type || 'functional';
+        tr.dataset.status = tc.status || 'active';
         const caseUrl = `/projects/${project}/repos/${repo}/cases/${tc.id}`;
         const editUrl = caseUrl + '/edit';
         const delUrl = caseUrl + '/delete';
@@ -563,4 +567,195 @@ document.querySelectorAll('.code-lang-select').forEach(function(sel) {
 
   updateCounts();
   applyFilter();
+})();
+
+/* ── Export test cases modal (all grouped or selected) ── */
+(function () {
+  const modal = document.getElementById('modal-export-cases');
+  const form = document.getElementById('export-cases-form');
+  const groupsEl = document.getElementById('export-groups');
+  const searchEl = document.getElementById('export-case-search');
+  const selectAllBtn = document.getElementById('export-select-all');
+  const clearBtn = document.getElementById('export-clear-all');
+  const countEl = document.getElementById('export-selected-count');
+  const submitBtn = document.getElementById('export-selected-btn');
+  const tbody = document.getElementById('repo-cases-tbody');
+  if (!modal || !form || !groupsEl || !tbody) return;
+
+  const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+  const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  const typeLabel = (t) => ({
+    functional: 'Functional', regression: 'Regression', smoke: 'Smoke',
+    performance: 'Performance', security: 'Security', usability: 'Usability', other: 'Other'
+  }[t] || t);
+
+  function getRows() {
+    return Array.from(tbody.querySelectorAll('tr.case-row'));
+  }
+
+  function getGroupDefs() {
+    const defs = Array.from(document.querySelectorAll('#case-group-filters [data-group-filter]'))
+      .filter(chip => chip.getAttribute('data-group-filter') !== 'all')
+      .map(chip => ({
+        id: String(chip.getAttribute('data-group-filter')),
+        name: chip.getAttribute('data-group-name') || (chip.getAttribute('data-group-filter') === 'ungrouped' ? 'Ungrouped' : chip.textContent.trim()),
+      }));
+    const ungrouped = defs.filter(g => g.id === 'ungrouped');
+    const named = defs.filter(g => g.id !== 'ungrouped');
+    return named.concat(ungrouped);
+  }
+
+  function allChecks() {
+    return Array.from(groupsEl.querySelectorAll('.export-case-check'));
+  }
+
+  function updateState() {
+    const checks = allChecks();
+    const selected = checks.filter(c => c.checked).length;
+    if (countEl) countEl.textContent = selected + ' selected';
+    if (submitBtn) submitBtn.disabled = selected === 0;
+
+    groupsEl.querySelectorAll('.export-group').forEach(groupEl => {
+      const toggle = groupEl.querySelector('.export-group-toggle');
+      if (!toggle) return;
+      const visibleChecks = Array.from(groupEl.querySelectorAll('.export-case-row'))
+        .filter(row => row.style.display !== 'none')
+        .map(row => row.querySelector('.export-case-check'))
+        .filter(Boolean);
+      const checked = visibleChecks.filter(c => c.checked).length;
+      toggle.disabled = visibleChecks.length === 0;
+      toggle.checked = visibleChecks.length > 0 && checked === visibleChecks.length;
+      toggle.indeterminate = checked > 0 && checked < visibleChecks.length;
+    });
+  }
+
+  function applySearch() {
+    const q = (searchEl && searchEl.value || '').trim().toLowerCase();
+    groupsEl.querySelectorAll('.export-group').forEach(groupEl => {
+      let visible = 0;
+      groupEl.querySelectorAll('.export-case-row').forEach(row => {
+        const text = row.getAttribute('data-search') || '';
+        const match = !q || text.includes(q);
+        row.style.display = match ? '' : 'none';
+        if (match) visible++;
+      });
+      groupEl.style.display = visible ? '' : 'none';
+    });
+    updateState();
+  }
+
+  function build() {
+    const rows = getRows();
+    const groupDefs = getGroupDefs();
+    const known = new Set(groupDefs.map(g => g.id));
+    const rowGroups = new Map();
+    groupDefs.forEach(g => rowGroups.set(g.id, []));
+
+    rows.forEach(row => {
+      const gid = String(row.dataset.groupId || 'ungrouped');
+      if (!known.has(gid)) {
+        known.add(gid);
+        groupDefs.push({ id: gid, name: row.dataset.groupName || (gid === 'ungrouped' ? 'Ungrouped' : 'Group') });
+        rowGroups.set(gid, []);
+      }
+      rowGroups.get(gid).push(row);
+    });
+
+    const sections = groupDefs
+      .map(g => ({ id: g.id, name: g.name, rows: rowGroups.get(g.id) || [] }))
+      .filter(g => g.rows.length > 0);
+
+    if (!sections.length) {
+      groupsEl.innerHTML = '<div class="export-empty">No test cases in this repository yet.</div>';
+    } else {
+      groupsEl.innerHTML = sections.map(group => {
+        const casesHtml = group.rows.map(row => {
+          const id = row.dataset.caseId || '';
+          const title = row.dataset.title || '';
+          const tags = row.dataset.tags || '';
+          const priority = (row.dataset.priority || 'medium').toLowerCase();
+          const type = (row.dataset.type || 'functional').toLowerCase();
+          const status = (row.dataset.status || 'active').toLowerCase();
+          const search = `${title} ${tags} ${typeLabel(type)} ${cap(priority)} ${cap(status)}`.toLowerCase();
+          return `
+            <label class="export-case-row" data-search="${escapeHtml(search)}">
+              <input type="checkbox" name="ids" value="${escapeHtml(id)}" class="export-case-check" data-export-group="${escapeHtml(group.id)}">
+              <span class="export-case-title" title="${escapeHtml(title)}">${escapeHtml(title)}</span>
+              <span class="priority-badge ${escapeHtml(priority)}"><span class="priority-dot ${escapeHtml(priority)}"></span>${escapeHtml(cap(priority))}</span>
+              <span class="badge badge-gray">${escapeHtml(typeLabel(type))}</span>
+              <span class="status-badge ${escapeHtml(status)}">${escapeHtml(cap(status))}</span>
+            </label>`;
+        }).join('');
+        return `
+          <div class="export-group" data-export-group="${escapeHtml(group.id)}">
+            <div class="export-group-head">
+              <label class="export-group-label">
+                <input type="checkbox" class="export-group-toggle" data-export-group="${escapeHtml(group.id)}">
+                <span class="export-group-name">${escapeHtml(group.name)}</span>
+              </label>
+              <span class="badge badge-gray">${group.rows.length}</span>
+            </div>
+            <div class="export-group-cases">${casesHtml}</div>
+          </div>`;
+      }).join('');
+    }
+    if (searchEl) searchEl.value = '';
+    applySearch();
+  }
+
+  document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('[data-modal="modal-export-cases"]');
+    if (!trigger) return;
+    build();
+    if (searchEl) setTimeout(() => searchEl.focus(), 0);
+  });
+
+  groupsEl.addEventListener('change', (event) => {
+    const groupToggle = event.target.closest('.export-group-toggle');
+    if (groupToggle) {
+      const groupEl = groupToggle.closest('.export-group');
+      if (groupEl) {
+        groupEl.querySelectorAll('.export-case-row').forEach(row => {
+          if (row.style.display === 'none') return;
+          const check = row.querySelector('.export-case-check');
+          if (check) check.checked = groupToggle.checked;
+        });
+      }
+    }
+    updateState();
+  });
+
+  if (searchEl) searchEl.addEventListener('input', applySearch);
+
+  if (selectAllBtn) {
+    selectAllBtn.addEventListener('click', () => {
+      groupsEl.querySelectorAll('.export-case-row').forEach(row => {
+        if (row.style.display === 'none') return;
+        const check = row.querySelector('.export-case-check');
+        if (check) check.checked = true;
+      });
+      updateState();
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      allChecks().forEach(check => { check.checked = false; });
+      updateState();
+    });
+  }
+
+  form.addEventListener('submit', (event) => {
+    const selected = allChecks().filter(check => check.checked).length;
+    if (!selected) {
+      event.preventDefault();
+      updateState();
+      return;
+    }
+    if (typeof closeModal === 'function') {
+      setTimeout(() => closeModal('modal-export-cases'), 150);
+    }
+  });
 })();

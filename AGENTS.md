@@ -39,7 +39,7 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 - Frontend is vanilla ES2020 with no bundler. Shared behavior is in `public/js/main.js`, but page-specific JS (CodeMirror/Prism init, PDF autoprint) is inline in `.hbs` files — check both when changing frontend behavior.
 - Styling is a custom design system: reuse the CSS variables/classes at the top of `public/css/main.css` rather than adding a framework.
 - Rich-text notes use `document.execCommand`; hidden inputs are synced on `input`. Images upload via `/upload/image` (≤10 MB) and videos via `/upload/video` (≤200 MB) into `public/images/uploads/`.
-- "PDF export" (`/runs/:id/pdf`) is just an HTML print view (`?autoprint=1`); there is no PDF library.
+- "PDF export" is just an HTML print view (there is no PDF library): `/runs/:id/pdf` and `/cases/export/pdf` (supports `?scope=all` or `?scope=selected&ids=1&ids=2`), both with `?autoprint=1` support.
 
 ## Settings, themes and typography
 

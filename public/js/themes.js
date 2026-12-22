@@ -62,6 +62,14 @@
       },
     },
     {
+      id: 'medium',
+      name: 'Medium',
+      variants: {
+        light: P('#ffffff', '#f7f7f7', '#ffffff', '#ffffff', '#e2e2e2', '#efefef', '#242424', '#6b6b6b', '#8f8f8f', '#091413', '#1b4d42', '#6b6b6b', '#1a8917', '#c92a2a', '#b45309', '#6d28d9', '#c2410c', '#0e7490'),
+        dark: P('#121212', '#1a1a1a', '#1a1a1a', '#242424', '#333333', '#292929', '#f2f2f2', '#b3b3b3', '#8a8a8a', '#6cc7b4', '#4fb3a0', '#9a9a9a', '#4ade80', '#f87171', '#fbbf24', '#c084fc', '#fb923c', '#38bdf8'),
+      },
+    },
+    {
       id: 'dracula',
       name: 'Dracula',
       variants: {
@@ -295,18 +303,21 @@
 
   function buildVars(v, mode) {
     const isDark = mode === 'dark';
-    const semantic = (color) => ({
-      dim: rgba(color, isDark ? 0.18 : 0.12),
+    const borderAlpha = isDark ? 0.48 : 0.32;
+    const semantic = (color, alpha) => ({
+      dim: rgba(color, alpha),
+      border: rgba(color, borderAlpha),
       grad: `linear-gradient(135deg, ${color} 0%, ${lighten(color, isDark ? 0.18 : 0.14)} 100%)`,
       on: contrastText(color, lighten(color, isDark ? 0.18 : 0.14)),
     });
     const tintAlpha = {
-      green: isDark ? 0.18 : 0.12,
-      red: isDark ? 0.18 : 0.12,
-      yellow: isDark ? 0.18 : 0.14,
-      purple: isDark ? 0.18 : 0.1,
-      orange: isDark ? 0.18 : 0.12,
-      cyan: isDark ? 0.18 : 0.12,
+      green: isDark ? 0.24 : 0.16,
+      red: isDark ? 0.24 : 0.16,
+      yellow: isDark ? 0.26 : 0.18,
+      purple: isDark ? 0.24 : 0.14,
+      orange: isDark ? 0.24 : 0.16,
+      cyan: isDark ? 0.24 : 0.16,
+      gray: isDark ? 0.24 : 0.12,
     };
     const accent = readable(v.ac, v.surf, isDark, 4.5);
     const greenColor = readableOnTint(v.green, v.surf, isDark, tintAlpha.green, 4.5);
@@ -319,11 +330,11 @@
     const text2 = readable(v.tx2, v.surf, isDark, 4.2);
     const text3 = readable(v.tx3, v.surf, isDark, 3.2);
     const gradientEnd = accentGradientEnd(accent, v.ac2);
-    const green = semantic(greenColor);
-    const red = semantic(redColor);
-    const orange = semantic(orangeColor);
-    const cyan = semantic(cyanColor);
-    const gray = semantic(secondaryColor);
+    const green = semantic(greenColor, tintAlpha.green);
+    const red = semantic(redColor, tintAlpha.red);
+    const orange = semantic(orangeColor, tintAlpha.orange);
+    const cyan = semantic(cyanColor, tintAlpha.cyan);
+    const gray = semantic(secondaryColor, tintAlpha.gray);
 
     return {
       '--bg': v.bg,
@@ -342,29 +353,37 @@
       '--accent': accent,
       '--accent-hover': isDark ? lighten(accent, 0.12) : darken(accent, 0.1),
       '--accent-2': v.ac2,
-      '--accent-dim': rgba(accent, isDark ? 0.16 : 0.09),
+      '--accent-dim': rgba(accent, isDark ? 0.18 : 0.1),
+      '--accent-border': rgba(accent, isDark ? 0.45 : 0.28),
       '--accent-grad': `linear-gradient(135deg, ${accent} 0%, ${gradientEnd} 100%)`,
       '--on-accent': contrastText(accent, gradientEnd),
       '--secondary': secondaryColor,
-      '--secondary-dim': rgba(secondaryColor, isDark ? 0.2 : 0.12),
+      '--secondary-dim': rgba(secondaryColor, isDark ? 0.22 : 0.12),
+      '--gray-border': gray.border,
       '--green': greenColor,
       '--green-dim': green.dim,
+      '--green-border': green.border,
       '--green-grad': green.grad,
       '--on-green': green.on,
       '--red': redColor,
       '--red-dim': red.dim,
+      '--red-border': red.border,
       '--red-grad': red.grad,
       '--on-red': red.on,
       '--yellow': yellowColor,
       '--yellow-dim': rgba(yellowColor, tintAlpha.yellow),
+      '--yellow-border': rgba(yellowColor, borderAlpha),
       '--purple': purpleColor,
       '--purple-dim': rgba(purpleColor, tintAlpha.purple),
+      '--purple-border': rgba(purpleColor, borderAlpha),
       '--orange': orangeColor,
       '--orange-dim': orange.dim,
+      '--orange-border': orange.border,
       '--orange-grad': orange.grad,
       '--on-orange': orange.on,
       '--cyan': cyanColor,
       '--cyan-dim': cyan.dim,
+      '--cyan-border': cyan.border,
       '--cyan-grad': cyan.grad,
       '--on-cyan': cyan.on,
       '--gray-dim': isDark ? v.raise : v.soft,

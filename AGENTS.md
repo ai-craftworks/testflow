@@ -26,7 +26,7 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
   const { id } = db.prepare('INSERT INTO test_runs (...) VALUES (...) RETURNING id').get(args);
   ```
 - Query params accept either positional args or a single array.
-- Add tables to `SCHEMA` in `src/utils/db.js`; it runs idempotent `CREATE TABLE IF NOT EXISTS` at startup. There is no migration runner: existing DBs do not get new columns automatically — use a one-off `ALTER TABLE` script (see `commands.md`) or `npm run reset-db` (data loss).
+- Add tables to `SCHEMA` in `src/utils/db.js`; it runs idempotent `CREATE TABLE IF NOT EXISTS` at startup. There is no full migration runner: existing DBs do not get new columns automatically — `initDb()` applies small inline `ALTER TABLE` patches (see the `issues.repository_id` check at the end of `initDb`); extend that pattern for new columns. Otherwise use a one-off script (see `commands.md`) or `npm run reset-db` (data loss).
 - `initDb()` swallows per-statement errors, so a broken `SCHEMA` statement fails silently; verify a new table actually exists.
 - `data/` and `public/images/uploads/` are gitignored — never commit them.
 
@@ -54,5 +54,5 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 
 - No auth by design — local/trusted use only. Don't expose publicly.
 - UI depends on CDN assets (Google Fonts, Bootstrap Icons, CodeMirror, Prism), so features degrade offline.
-- Domains present in code but missing from `development.md`: project-level `issues` + `debug_steps`, linked run issues (`test_run_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
+- Domains present in code but missing from `development.md`: `issues` (project- or repository-scoped via `repository_id`) + `debug_steps`, linked run issues (`test_run_issues`), linked issue test cases (`test_case_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
 - `development.md` is still useful for the schema overview, helper list, and CSS/component conventions.

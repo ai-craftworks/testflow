@@ -20,12 +20,20 @@ router.post('/', (req, res) => {
     return res.redirect('/');
   }
 
+  const issueId = req.body.issue_id ? Number(req.body.issue_id) : null;
+  const linkedIssue = issueId
+    ? db.prepare('SELECT * FROM issues WHERE id = ? AND project_id = ? AND repository_id = ?').get(issueId, c.project.id, c.repo.id)
+    : null;
+  const backUrl = linkedIssue
+    ? `/projects/${req.params.projectSlug}/issues/${linkedIssue.id}`
+    : `/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`;
+
   const { title, description, url, priority, type, status, preconditions, steps, expected_result, tags, group_id } = req.body;
   if (!title || !String(title).trim()) {
     db.close();
     const wantsJson = req.xhr || req.get('X-Requested-With') === 'XMLHttpRequest' || (req.accepts('json') && !req.accepts('html'));
     if (wantsJson) return res.status(400).json({ error: 'Title is required' });
-    return res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
+    return res.redirect(backUrl);
   }
 
   const inserted = db.prepare(`
@@ -36,6 +44,9 @@ router.post('/', (req, res) => {
     preconditions || null, steps || null, expected_result || null, tags || null);
 
   db.prepare('UPDATE repositories SET updated_at=CURRENT_TIMESTAMP WHERE id=?').run(c.repo.id);
+  if (linkedIssue) {
+    db.prepare('INSERT OR IGNORE INTO test_case_issues (issue_id, test_case_id) VALUES (?,?)').run(linkedIssue.id, inserted.id);
+  }
   const created = db.prepare(`
     SELECT tc.*, tg.name as group_name
     FROM test_cases tc LEFT JOIN test_groups tg ON tg.id = tc.group_id
@@ -45,7 +56,7 @@ router.post('/', (req, res) => {
 
   const wantsJson = req.xhr || req.get('X-Requested-With') === 'XMLHttpRequest' || (req.accepts('json') && !req.accepts('html'));
   if (wantsJson) return res.json({ ok: true, case: created });
-  res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
+  res.redirect(backUrl);
 });
 
 // Export test cases (all grouped, or selected ids) as a print/PDF view

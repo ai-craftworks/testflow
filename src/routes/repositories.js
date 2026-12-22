@@ -91,8 +91,22 @@ router.get('/:repoSlug', (req, res) => {
   const priorityStats = db.prepare(`SELECT priority, COUNT(*) as cnt FROM test_cases WHERE repository_id = ? GROUP BY priority`).all(repo.id);
   const typeStats = db.prepare(`SELECT type, COUNT(*) as cnt FROM test_cases WHERE repository_id = ? GROUP BY type`).all(repo.id);
 
+  const repoIssues = db.prepare(`
+    SELECT i.*,
+      COUNT(DISTINCT ds.id) as step_count,
+      COUNT(DISTINCT tci.test_case_id) as case_count,
+      COUNT(DISTINCT tri.test_run_id) as run_count
+    FROM issues i
+    LEFT JOIN debug_steps ds ON ds.issue_id = i.id
+    LEFT JOIN test_case_issues tci ON tci.issue_id = i.id
+    LEFT JOIN test_run_issues tri ON tri.issue_id = i.id
+    WHERE i.repository_id = ?
+    GROUP BY i.id
+    ORDER BY i.created_at DESC
+  `).all(repo.id);
+
   db.close();
-  res.render('repositories/show', { project, repo, groups, testCases, ungroupedCases, groupedCases, testPlans, testRuns, stats, priorityStats, typeStats, title: `${repo.name} - ${project.name}` });
+  res.render('repositories/show', { project, repo, groups, testCases, ungroupedCases, groupedCases, testPlans, testRuns, repoIssues, stats, priorityStats, typeStats, title: `${repo.name} - ${project.name}` });
 });
 
 // Edit repository

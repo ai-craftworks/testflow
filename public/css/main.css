@@ -2621,3 +2621,39 @@ input[type="range"]:focus-visible {
   .export-footer-actions { margin-left: 0; }
   .export-footer-actions .btn { flex: 1; }
 }
+
+/* ── Run results grouping ── */
+.run-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.run-group-header:first-child { margin-top: 0; }
+.run-group-header .badge { font-size: 0.68rem; text-transform: none; letter-spacing: 0; }
+
+/* ── Inline group creation in dropdowns ── */
+.group-create-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.group-create-row[hidden] { display: none; }
+.group-create-row .form-control {
+  flex: 1;
+  min-width: 110px;
+  height: 32px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+.group-create-row .btn { flex-shrink: 0; }

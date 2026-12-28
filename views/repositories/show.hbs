@@ -155,7 +155,7 @@
                 </select>
               </td>
               <td class="col-group">
-                <select class="form-control" id="inline-case-group">
+                <select class="form-control" id="inline-case-group" data-group-create data-group-url="/projects/{{project.slug}}/repos/{{repo.slug}}/groups">
                   <option value="">— No Group —</option>
                   {{#each groups}}
                   <option value="{{id}}">{{name}}</option>
@@ -378,7 +378,7 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Group</label>
-            <select class="form-control" name="group_id">
+            <select class="form-control" name="group_id" data-group-create data-group-url="/projects/{{project.slug}}/repos/{{repo.slug}}/groups">
               <option value="">— Ungrouped —</option>
               {{#each groups}}
               <option value="{{id}}">{{name}}</option>

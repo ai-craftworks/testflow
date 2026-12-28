@@ -22,7 +22,42 @@
       </div>
       <div class="card-body table-body">
         {{#if cases.length}}
-          {{> case-table project=project repo=repo cases=cases showOrder=true showStatus=true showGroup=true}}
+        <div class="table-wrap">
+          <table class="table table-sm case-table plan-table">
+            <thead>
+              <tr>
+                <th class="col-order">S.No</th>
+                <th class="col-case">Test Case</th>
+                <th>Priority</th>
+                <th>Type</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {{#each planCases}}
+              {{#if groupStart}}
+              <tr class="table-group-row">
+                <td colspan="5">{{groupName}} <span class="badge badge-gray" style="margin-left:6px">{{groupCount}}</span></td>
+              </tr>
+              {{/if}}
+              <tr>
+                <td class="col-order">{{sno}}</td>
+                <td class="col-case">
+                  <a class="case-link" href="/projects/{{../project.slug}}/repos/{{../repo.slug}}/cases/{{id}}" title="{{title}}">{{title}}</a>
+                  {{#if url}}<a class="case-url-link" href="{{url}}" target="_blank" rel="noopener" title="{{url}}"><i class="bi bi-link-45deg"></i></a>{{/if}}
+                </td>
+                <td>
+                  <span class="priority-badge {{priority}}">
+                    <span class="priority-dot {{priority}}"></span>{{capitalize priority}}
+                  </span>
+                </td>
+                <td><span class="badge badge-gray">{{typeLabel type}}</span></td>
+                <td><span class="status-badge {{status}}">{{capitalize status}}</span></td>
+              </tr>
+              {{/each}}
+            </tbody>
+          </table>
+        </div>
         {{else}}
         <div class="empty-state" style="padding:24px">
           <div class="empty-state-icon"><i class="bi bi-clipboard2-data"></i></div>
@@ -45,7 +80,7 @@
             {{#each runs}}
             <tr>
               <td class="col-order">{{add @index 1}}</td>
-              <td><a href="/projects/{{../../project.slug}}/repos/{{../../repo.slug}}/runs/{{id}}" style="font-weight:500">{{name}}</a></td>
+              <td><a href="/projects/{{../project.slug}}/repos/{{../repo.slug}}/runs/{{id}}" style="font-weight:500">{{name}}</a></td>
               <td>
                 <div style="display:flex;align-items:center;gap:8px;min-width:100px">
                   <div class="progress-bar" style="flex:1">
@@ -56,7 +91,7 @@
               </td>
               <td><span class="status-badge {{status}}">{{statusLabel status}}</span></td>
               <td style="color:var(--text-3);font-size:0.82rem">{{formatDate created_at}}</td>
-              <td><a href="/projects/{{../../project.slug}}/repos/{{../../repo.slug}}/runs/{{id}}" class="btn btn-ghost btn-sm">Open</a></td>
+              <td><a href="/projects/{{../project.slug}}/repos/{{../repo.slug}}/runs/{{id}}" class="btn btn-ghost btn-sm">Open</a></td>
             </tr>
             {{/each}}
             </tbody>

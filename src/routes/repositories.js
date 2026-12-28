@@ -134,11 +134,25 @@ router.post('/:repoSlug/delete', (req, res) => {
 // Groups
 router.post('/:repoSlug/groups', (req, res) => {
   const { name, description } = req.body;
+  const wantsJson = req.xhr || req.get('X-Requested-With') === 'XMLHttpRequest' || (req.accepts('json') && !req.accepts('html'));
   const db = getDb();
   const project = getProject(db, req.params.projectSlug);
-  const repo = getRepo(db, project.id, req.params.repoSlug);
-  if (repo) db.prepare('INSERT INTO test_groups (repository_id, name, description) VALUES (?,?,?)').run(repo.id, name, description || null);
+  const repo = project ? getRepo(db, project.id, req.params.repoSlug) : null;
+  if (!repo) {
+    db.close();
+    if (wantsJson) return res.status(404).json({ error: 'Repository not found' });
+    return res.redirect('/');
+  }
+  const groupName = String(name || '').trim();
+  if (!groupName) {
+    db.close();
+    if (wantsJson) return res.status(400).json({ error: 'Group name is required' });
+    return res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
+  }
+  const created = db.prepare('INSERT INTO test_groups (repository_id, name, description) VALUES (?,?,?) RETURNING id')
+    .get(repo.id, groupName, description || null);
   db.close();
+  if (wantsJson) return res.json({ ok: true, group: { id: created.id, name: groupName } });
   res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}`);
 });
 

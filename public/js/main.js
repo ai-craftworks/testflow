@@ -71,6 +71,8 @@ document.addEventListener('change', async e => {
         badge.textContent = sel.value.replace('_', ' ');
         badge.className = 'status-badge result-status-badge ' + sel.value;
       }
+      const resultRow = sel.closest('.run-result-row');
+      if (resultRow) resultRow.dataset.status = sel.value;
       // update progress counts
       updateProgress();
     }
@@ -375,8 +377,10 @@ if (issueSelectTrigger && issueSelectDropdown) {
     issueSelectDropdown.style.display = isOpen ? 'none' : 'block';
   });
 
-  document.addEventListener('click', function() {
-    if (issueSelectDropdown) issueSelectDropdown.style.display = 'none';
+  document.addEventListener('click', function(e) {
+    if (!issueSelectDropdown) return;
+    if (e.target.closest('#issue-multiselect')) return;
+    issueSelectDropdown.style.display = 'none';
   });
 
   // Update trigger label to show selected count
@@ -490,6 +494,16 @@ document.querySelectorAll('.code-lang-select').forEach(function(sel) {
       const title = titleInput.value.trim();
       if (!title) { titleInput.focus(); titleInput.style.borderColor = 'var(--red)'; return; }
       titleInput.style.borderColor = '';
+      const inlineGroupSelect = document.getElementById('inline-case-group');
+      if (inlineGroupSelect && inlineGroupSelect.value === '__new__') {
+        const createRow = inlineGroupSelect.nextElementSibling;
+        if (createRow && createRow.classList.contains('group-create-row')) {
+          createRow.hidden = false;
+          const inp = createRow.querySelector('input');
+          if (inp) inp.focus();
+        }
+        return;
+      }
       saveBtn.disabled = true;
       saveBtn.textContent = '...';
       const payload = {
@@ -758,4 +772,144 @@ document.querySelectorAll('.code-lang-select').forEach(function(sel) {
       setTimeout(() => closeModal('modal-export-cases'), 150);
     }
   });
+})();
+
+/* ── Inline "create new group" in test case group dropdowns ── */
+(function () {
+  const rows = new WeakMap();
+  const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+
+  function ensureRow(select) {
+    if (rows.has(select)) return rows.get(select);
+    const row = document.createElement('div');
+    row.className = 'group-create-row';
+    row.hidden = true;
+    row.innerHTML = `
+      <input type="text" class="form-control form-control-sm" placeholder="New group name" maxlength="200" aria-label="New group name">
+      <button type="button" class="btn btn-primary btn-sm group-create-save">Add</button>
+      <button type="button" class="btn btn-secondary btn-sm group-create-cancel">Cancel</button>`;
+    select.insertAdjacentElement('afterend', row);
+    const input = row.querySelector('input');
+    const saveBtn = row.querySelector('.group-create-save');
+    const cancelBtn = row.querySelector('.group-create-cancel');
+
+    function cancel() {
+      row.hidden = true;
+      select.value = select.dataset.prevValue !== undefined
+        ? select.dataset.prevValue
+        : (select.options[0] ? select.options[0].value : '');
+      input.value = '';
+    }
+
+    async function submit() {
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+      saveBtn.disabled = true;
+      const originalLabel = saveBtn.textContent;
+      saveBtn.textContent = '...';
+      try {
+        const res = await fetch(select.dataset.groupUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.group) throw new Error(data.error || 'Could not create group');
+        const group = data.group;
+        const groupId = String(group.id);
+
+        document.querySelectorAll('select[data-group-create]').forEach(other => {
+          if (other.dataset.groupUrl !== select.dataset.groupUrl) return;
+          if (!Array.from(other.options).some(opt => opt.value === groupId)) {
+            const opt = document.createElement('option');
+            opt.value = groupId;
+            opt.textContent = group.name;
+            const newOpt = other.querySelector('option[value="__new__"]');
+            if (newOpt) other.insertBefore(opt, newOpt); else other.appendChild(opt);
+          }
+          if (other === select) {
+            other.value = groupId;
+            other.dataset.prevValue = groupId;
+          }
+        });
+
+        const filterBar = document.getElementById('case-group-filters');
+        if (filterBar && !filterBar.querySelector('[data-group-filter="' + groupId + '"]')) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'filter-chip';
+          chip.dataset.groupFilter = groupId;
+          chip.dataset.groupName = group.name;
+          chip.innerHTML = escapeHtml(group.name) + ' <span class="count" data-group-count="' + escapeHtml(groupId) + '">0</span>';
+          filterBar.appendChild(chip);
+        }
+
+        row.hidden = true;
+        input.value = '';
+        select.focus();
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof showToast === 'function') showToast('Group created', 'success');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast(err.message || 'Could not create group', 'error');
+        else alert(err.message || 'Could not create group');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = originalLabel;
+      }
+    }
+
+    saveBtn.addEventListener('click', submit);
+    cancelBtn.addEventListener('click', cancel);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); submit(); }
+      if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+    rows.set(select, row);
+    return row;
+  }
+
+  function openRow(select) {
+    const row = ensureRow(select);
+    row.hidden = false;
+    const input = row.querySelector('input');
+    if (input) { input.value = ''; input.focus(); }
+  }
+
+  document.querySelectorAll('select[data-group-create]').forEach(select => {
+    if (!select.querySelector('option[value="__new__"]')) {
+      const opt = document.createElement('option');
+      opt.value = '__new__';
+      opt.textContent = '+ Create new group…';
+      select.appendChild(opt);
+    }
+    select.dataset.prevValue = select.value;
+    ensureRow(select);
+  });
+
+  document.addEventListener('change', function (event) {
+    const select = event.target.closest('select[data-group-create]');
+    if (!select) return;
+    if (select.value === '__new__') {
+      openRow(select);
+      return;
+    }
+    const row = rows.get(select);
+    if (row) row.hidden = true;
+    select.dataset.prevValue = select.value;
+  });
+
+  document.addEventListener('submit', function (event) {
+    const form = event.target;
+    if (!form || !form.querySelectorAll) return;
+    const pending = Array.from(form.querySelectorAll('select[data-group-create]')).find(s => s.value === '__new__');
+    if (!pending) return;
+    event.preventDefault();
+    openRow(pending);
+  }, true);
 })();

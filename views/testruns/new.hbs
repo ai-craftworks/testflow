@@ -36,7 +36,7 @@
               <input class="form-control" name="browser" placeholder="e.g. Chrome 124, Firefox, Safari">
             </div>
           </div>
-          {{#if projectIssues.length}}
+          {{#if repoIssues.length}}
           <div class="form-group">
             <label class="form-label">Link Issues <span
                 style="font-size:0.78rem;color:var(--text-3)">(optional)</span></label>
@@ -46,7 +46,7 @@
                 <span style="color:var(--text-3);font-size:0.8rem"><i class="bi bi-chevron-down"></i></span>
               </div>
               <div class="issue-multiselect-dropdown" id="issue-multiselect-dropdown" style="display:none">
-                {{#each projectIssues}}
+                {{#each repoIssues}}
                 <label class="issue-multiselect-option">
                   <input type="checkbox" name="issue_ids" value="{{id}}" class="issue-checkbox">
                   <span class="issue-type-badge {{issueTypeClass type}}" style="margin-right:4px">{{issueTypeLabel

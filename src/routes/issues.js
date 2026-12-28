@@ -22,7 +22,7 @@ router.get('/', (req, res) => {
       COUNT(DISTINCT tci.test_case_id) as case_count,
       COUNT(DISTINCT tri.test_run_id) as run_count
     FROM issues i
-    LEFT JOIN repositories r ON r.id = i.repository_id
+    JOIN repositories r ON r.id = i.repository_id
     LEFT JOIN debug_steps ds ON ds.issue_id = i.id
     LEFT JOIN test_case_issues tci ON tci.issue_id = i.id
     LEFT JOIN test_run_issues tri ON tri.issue_id = i.id
@@ -44,14 +44,12 @@ router.post('/', (req, res) => {
   const project = getProject(db, req.params.projectSlug);
   if (!project) { db.close(); return res.redirect('/'); }
 
-  let repo = null;
-  if (repository_id) {
-    repo = db.prepare('SELECT * FROM repositories WHERE id = ? AND project_id = ?').get(repository_id, project.id);
-    if (!repo) { db.close(); return res.redirect(`/projects/${req.params.projectSlug}/issues`); }
-  }
+  if (!repository_id) { db.close(); return res.redirect(`/projects/${req.params.projectSlug}/issues`); }
+  const repo = db.prepare('SELECT * FROM repositories WHERE id = ? AND project_id = ?').get(repository_id, project.id);
+  if (!repo) { db.close(); return res.redirect(`/projects/${req.params.projectSlug}/issues`); }
 
   const result = db.prepare('INSERT INTO issues (project_id, repository_id, title, description, type) VALUES (?,?,?,?,?) RETURNING id')
-    .get(project.id, repo ? repo.id : null, title, description || null, type || 'bug');
+    .get(project.id, repo.id, title, description || null, type || 'bug');
   db.close();
   res.redirect(`/projects/${req.params.projectSlug}/issues/${result.id}`);
 });

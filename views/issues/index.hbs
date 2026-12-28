@@ -22,11 +22,7 @@
           {{#if description}}<div style="font-size:0.78rem;color:var(--text-3);margin-top:2px">{{truncate description 60}}</div>{{/if}}
         </td>
         <td>
-          {{#if repo_name}}
           <a href="/projects/{{../project.slug}}/repos/{{repo_slug}}" style="font-size:0.82rem">{{repo_name}}</a>
-          {{else}}
-          <span class="text-muted" style="font-size:0.82rem">Project-wide</span>
-          {{/if}}
         </td>
         <td><span class="issue-type-badge {{issueTypeClass type}}">{{issueTypeLabel type}}</span></td>
         <td><span class="issue-status-badge {{issueStatusClass status}}">{{issueStatusLabel status}}</span></td>
@@ -61,14 +57,14 @@
           <input class="form-control" name="title" placeholder="e.g. Login button unresponsive on mobile" required autofocus>
         </div>
         <div class="form-group">
-          <label class="form-label">Repository</label>
-          <select class="form-control" name="repository_id">
-            <option value="">— Project-wide —</option>
+          <label class="form-label">Repository *</label>
+          <select class="form-control" name="repository_id" required>
+            <option value="">— Select Repository —</option>
             {{#each repos}}
             <option value="{{id}}">{{name}}</option>
             {{/each}}
           </select>
-          <div class="form-hint">Issues inside a repository can have test cases created from the issue page.</div>
+          <div class="form-hint">Issues belong to a repository. Test cases can be created from the issue page.</div>
         </div>
         <div class="form-group">
           <label class="form-label">Type</label>

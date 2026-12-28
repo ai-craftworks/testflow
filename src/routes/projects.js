@@ -150,7 +150,7 @@ router.get('/projects/:slug', (req, res) => {
     SELECT
       COUNT(*) as total_issues,
       SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) as open_issues
-    FROM issues WHERE project_id = ?
+    FROM issues WHERE project_id = ? AND repository_id IS NOT NULL
   `).get(project.id);
 
   db.close();

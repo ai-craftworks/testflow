@@ -54,5 +54,5 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 
 - No auth by design — local/trusted use only. Don't expose publicly.
 - UI depends on CDN assets (Google Fonts, Bootstrap Icons, CodeMirror, Prism), so features degrade offline.
-- Domains present in code but missing from `development.md`: `issues` (project- or repository-scoped via `repository_id`) + `debug_steps`, linked run issues (`test_run_issues`), linked issue test cases (`test_case_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
+- Domains present in code but missing from `development.md`: `issues` (repository-scoped via `repository_id`; legacy `repository_id IS NULL` rows remain viewable but are hidden from issue lists and new-run issue linking) + `debug_steps`, linked run issues (`test_run_issues`), linked issue test cases (`test_case_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
 - `development.md` is still useful for the schema overview, helper list, and CSS/component conventions.

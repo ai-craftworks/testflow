@@ -91,7 +91,8 @@ router.get('/:runId', (req, res) => {
   if (!run) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
 
   const results = db.prepare(`
-    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.group_id, tc.description as case_description,
+    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.group_id,
+           tc.description as case_description, tc.preconditions, tc.tags,
            tc.steps, tc.expected_result, tg.name as group_name
     FROM test_run_results trr
     JOIN test_cases tc ON tc.id = trr.test_case_id
@@ -101,8 +102,23 @@ router.get('/:runId', (req, res) => {
     ORDER BY CASE WHEN tpc.sort_order IS NULL THEN 9999 ELSE tpc.sort_order END, tc.priority, tc.title
   `).all(run.id);
 
+  const notesStmt = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at');
+  const caseIssuesStmt = db.prepare(`
+    SELECT i.*
+    FROM test_case_issues tci
+    JOIN issues i ON i.id = tci.issue_id
+    WHERE tci.test_case_id = ?
+    ORDER BY i.type, i.title
+  `);
   results.forEach(r => {
-    r.notes = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at').all(r.id);
+    r.notes = notesStmt.all(r.id);
+    r.issues = caseIssuesStmt.all(r.test_case_id);
+    r.stepsList = r.steps
+      ? String(r.steps).split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)
+      : [];
+    r.tagsList = r.tags
+      ? String(r.tags).split(',').map(tag => tag.trim()).filter(Boolean)
+      : [];
   });
 
   // Group results by test group (Ungrouped first, then groups by name).
@@ -158,7 +174,8 @@ router.get('/:runId/pdf', (req, res) => {
   if (!run) { db.close(); return res.status(404).send('Not found'); }
 
   const results = db.prepare(`
-    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.description as case_description,
+    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.group_id,
+           tc.description as case_description, tc.preconditions, tc.tags,
            tc.steps, tc.expected_result, tg.name as group_name
     FROM test_run_results trr
     JOIN test_cases tc ON tc.id = trr.test_case_id
@@ -167,11 +184,49 @@ router.get('/:runId/pdf', (req, res) => {
     ORDER BY tg.name, tc.priority, tc.title
   `).all(run.id);
 
+  const pdfNotesStmt = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at');
+  const pdfCaseIssuesStmt = db.prepare(`
+    SELECT i.*
+    FROM test_case_issues tci
+    JOIN issues i ON i.id = tci.issue_id
+    WHERE tci.test_case_id = ?
+    ORDER BY i.type, i.title
+  `);
   results.forEach(r => {
-    r.notes = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at').all(r.id);
+    r.notes = pdfNotesStmt.all(r.id);
+    r.issues = pdfCaseIssuesStmt.all(r.test_case_id);
+    r.stepsList = r.steps
+      ? String(r.steps).split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)
+      : [];
+    r.tagsList = r.tags
+      ? String(r.tags).split(',').map(tag => tag.trim()).filter(Boolean)
+      : [];
   });
 
   const runNotes = db.prepare('SELECT * FROM test_run_run_notes WHERE test_run_id = ? ORDER BY created_at').all(run.id);
+
+  const linkedIssues = db.prepare(`
+    SELECT i.*, p.slug as project_slug
+    FROM test_run_issues tri
+    JOIN issues i ON i.id = tri.issue_id
+    JOIN projects p ON p.id = i.project_id
+    WHERE tri.test_run_id = ?
+    ORDER BY i.type, i.title
+  `).all(run.id);
+
+  const pdfGroups = db.prepare('SELECT id, name FROM test_groups WHERE repository_id = ? ORDER BY name').all(c.repo.id);
+  const groupedResults = [];
+  const pushPdfGroup = (items, name) => {
+    if (!items.length) return;
+    items.forEach((item, index) => {
+      item.groupStart = index === 0;
+      item.groupHeaderName = name;
+      item.groupHeaderCount = items.length;
+      groupedResults.push(item);
+    });
+  };
+  pushPdfGroup(results.filter(r => !r.group_id), 'Ungrouped');
+  pdfGroups.forEach(g => pushPdfGroup(results.filter(r => String(r.group_id) === String(g.id)), g.name));
 
   const statusCounts = {
     total: results.length,
@@ -183,7 +238,10 @@ router.get('/:runId/pdf', (req, res) => {
   };
 
   db.close();
-  res.render('testruns/pdf', { project: c.project, repo: c.repo, run, results, runNotes, statusCounts, layout: false, title: run.name });
+  res.render('testruns/pdf', {
+    project: c.project, repo: c.repo, run, results: groupedResults, runNotes, linkedIssues,
+    statusCounts, generatedAt: new Date().toISOString(), layout: false, title: run.name,
+  });
 });
 
 // Update result status

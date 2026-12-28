@@ -8,10 +8,17 @@ function closeModal(id) {
   if (el) el.classList.remove('open');
 }
 document.addEventListener('click', e => {
-  if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('open');
-  if (e.target.dataset.modal) openModal(e.target.dataset.modal);
-  if (e.target.dataset.closeModal) closeModal(e.target.dataset.closeModal);
-  if (e.target.closest('[data-modal]')) openModal(e.target.closest('[data-modal]').dataset.modal);
+  const closeBtn = e.target.closest('[data-close-modal]');
+  if (closeBtn) {
+    closeModal(closeBtn.dataset.closeModal);
+    return;
+  }
+  if (e.target.classList.contains('modal-overlay')) {
+    e.target.classList.remove('open');
+    return;
+  }
+  const openBtn = e.target.closest('[data-modal]');
+  if (openBtn) openModal(openBtn.dataset.modal);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
@@ -68,7 +75,7 @@ document.addEventListener('change', async e => {
       showToast('Status updated', 'success');
       const badge = sel.closest('.run-result-header')?.querySelector('.result-status-badge');
       if (badge) {
-        badge.textContent = sel.value.replace('_', ' ');
+        badge.textContent = sel.value.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
         badge.className = 'status-badge result-status-badge ' + sel.value;
       }
       const resultRow = sel.closest('.run-result-row');
@@ -114,98 +121,30 @@ function showToast(msg, type = '') {
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 200); }, 2500);
 }
 
-/* ── Rich Text Editor ── */
-function initRichEditor(wrap) {
-  const toolbar = wrap.querySelector('.rich-editor-toolbar');
-  const editor = wrap.querySelector('.rich-editor');
-  const hidden = wrap.querySelector('input[type=hidden]');
+/* ── Rich Text Editor (Quill) ── */
+const quillInstances = new WeakMap();
+const quillMeta = new WeakMap();
+let localVideoBlotRegistered = false;
 
-  if (!toolbar || !editor) return;
-
-  toolbar.addEventListener('mousedown', e => {
-    e.preventDefault();
-    const btn = e.target.closest('.toolbar-btn');
-    if (!btn) return;
-    const cmd = btn.dataset.cmd;
-    const val = btn.dataset.val;
-    if (cmd === 'insertImage') {
-      triggerImageUpload(editor);
-    } else if (cmd === 'insertVideo') {
-      triggerVideoUpload(editor, () => syncHidden(editor, hidden));
-    } else if (cmd === 'createLink') {
-      const url = prompt('URL:');
-      if (url) document.execCommand('createLink', false, url);
-    } else {
-      document.execCommand(cmd, false, val || null);
-    }
-    editor.focus();
-    syncHidden(editor, hidden);
-    updateToolbarState(toolbar, editor);
-  });
-
-  editor.addEventListener('input', () => { syncHidden(editor, hidden); });
-  editor.addEventListener('keyup', () => updateToolbarState(toolbar, editor));
-  editor.addEventListener('mouseup', () => updateToolbarState(toolbar, editor));
-
-  // Paste images
-  editor.addEventListener('paste', e => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (const item of items) {
-      if (item.type.startsWith('image/')) {
-        e.preventDefault();
-        e.stopPropagation();
-        const file = item.getAsFile();
-        uploadImage(file).then(url => {
-          if (url) {
-            editor.focus();
-            document.execCommand('insertImage', false, url);
-            syncHidden(editor, hidden);
-          }
-        });
-        return;
+function registerLocalVideoBlot() {
+  if (localVideoBlotRegistered || !window.Quill) return;
+  try {
+    const BlockEmbed = window.Quill.import('blots/block/embed');
+    class LocalVideoBlot extends BlockEmbed {
+      static create(value) {
+        const node = super.create(value);
+        node.setAttribute('controls', '');
+        node.setAttribute('preload', 'metadata');
+        node.setAttribute('src', typeof value === 'string' ? value : (value && value.url) || '');
+        return node;
       }
+      static value(node) { return node.getAttribute('src'); }
     }
-  });
-
-  // Drag-drop images
-  editor.addEventListener('drop', async e => {
-    const files = e.dataTransfer?.files;
-    if (!files?.length) return;
-    for (const file of files) {
-      if (file.type.startsWith('image/')) {
-        e.preventDefault();
-        uploadImage(file).then(url => {
-          if (url) {
-            editor.focus();
-            document.execCommand('insertImage', false, url);
-          }
-        });
-      } else if (file.type.startsWith('video/')) {
-        e.preventDefault();
-        uploadVideo(file).then(url => {
-          if (url) {
-            editor.focus();
-            insertVideo(editor, url);
-            syncHidden(editor, hidden);
-          }
-        });
-      }
-    }
-  });
-}
-
-function syncHidden(editor, hidden) {
-  if (hidden) hidden.value = editor.innerHTML;
-}
-
-function updateToolbarState(toolbar, editor) {
-  toolbar.querySelectorAll('.toolbar-btn[data-cmd]').forEach(btn => {
-    const cmd = btn.dataset.cmd;
-    if (['bold', 'italic', 'underline', 'strikeThrough'].includes(cmd)) {
-      btn.classList.toggle('active', document.queryCommandState(cmd));
-    }
-  });
+    LocalVideoBlot.blotName = 'localVideo';
+    LocalVideoBlot.tagName = 'video';
+    window.Quill.register(LocalVideoBlot, true);
+    localVideoBlotRegistered = true;
+  } catch (e) { /* ignore */ }
 }
 
 async function uploadImage(file) {
@@ -218,19 +157,6 @@ async function uploadImage(file) {
   } catch { return null; }
 }
 
-function triggerImageUpload(editor) {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = async () => {
-    const url = await uploadImage(inp.files[0]);
-    if (url) {
-      editor.focus();
-      document.execCommand('insertImage', false, url);
-    }
-  };
-  inp.click();
-}
-
 async function uploadVideo(file) {
   const fd = new FormData();
   fd.append('video', file);
@@ -241,74 +167,217 @@ async function uploadVideo(file) {
   } catch { return null; }
 }
 
-function triggerVideoUpload(editor, syncFn) {
-  const inp = document.createElement('input');
-  inp.type = 'file'; inp.accept = 'video/*';
-  inp.onchange = async () => {
-    const url = await uploadVideo(inp.files[0]);
-    if (url) {
-      editor.focus();
-      insertVideo(editor, url);
-      if (syncFn) syncFn();
+const QUILL_TOOLBAR = [
+  [{ header: [2, 3, false] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  ['blockquote', 'code-block'],
+  ['link', 'image', 'video'],
+  ['clean']
+];
+
+function setQuillContent(quill, html) {
+  if (!quill) return;
+  const value = String(html || '');
+  if (!value.trim()) {
+    quill.setContents([], 'silent');
+    return;
+  }
+  try {
+    if (quill.clipboard && typeof quill.clipboard.convert === 'function') {
+      let delta;
+      try { delta = quill.clipboard.convert({ html: value }); }
+      catch (e) { delta = quill.clipboard.convert(value); }
+      if (delta && typeof quill.setContents === 'function') {
+        quill.setContents(delta, 'silent');
+        return;
+      }
     }
-  };
+  } catch (e) { /* fall through */ }
+  quill.root.innerHTML = value;
+}
+
+function getQuillContent(quill) {
+  if (!quill) return '';
+  try {
+    const html = typeof quill.getSemanticHTML === 'function' ? quill.getSemanticHTML() : quill.root.innerHTML;
+    const cleaned = String(html || '').trim();
+    if (!cleaned || cleaned === '<p></p>' || cleaned === '<p><br></p>') return '';
+    return cleaned;
+  } catch (e) { return ''; }
+}
+
+function isQuillEmpty(quill) {
+  if (!quill) return true;
+  if (quill.getText().trim().length > 0) return false;
+  return !quill.root.querySelector('img, video, iframe');
+}
+
+function insertQuillEmbed(quill, type, url) {
+  if (!quill || !url) return;
+  const range = quill.getSelection(true);
+  const index = range ? range.index : quill.getLength();
+  quill.insertEmbed(index, type, url, 'user');
+  quill.setSelection(index + 1, 0, 'silent');
+}
+
+function pickUploadFile(accept, callback) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = accept;
+  inp.onchange = () => { if (inp.files && inp.files[0]) callback(inp.files[0]); };
   inp.click();
 }
 
-function insertVideo(editor, url) {
-  const video = document.createElement('video');
-  video.src = url;
-  video.controls = true;
-  video.style.maxWidth = '100%';
-  video.style.borderRadius = '4px';
-  video.style.margin = '4px 0';
-  // Insert at cursor position
-  const sel = window.getSelection();
-  if (sel && sel.rangeCount) {
-    const range = sel.getRangeAt(0);
-    range.collapse(false);
-    range.insertNode(video);
-    range.setStartAfter(video);
-    range.setEndAfter(video);
-    sel.removeAllRanges();
-    sel.addRange(range);
-  } else {
-    editor.appendChild(video);
+function createQuillEditor(container, options = {}) {
+  if (!container || !window.Quill) return null;
+  if (quillInstances.has(container)) return quillInstances.get(container);
+  registerLocalVideoBlot();
+  const hidden = options.hidden || null;
+  const placeholder = options.placeholder !== undefined ? options.placeholder : (container.dataset.placeholder || '');
+  const quill = new window.Quill(container, {
+    theme: 'snow',
+    placeholder: placeholder,
+    modules: { toolbar: options.toolbar || QUILL_TOOLBAR }
+  });
+  quillInstances.set(container, quill);
+  quillMeta.set(container, { hidden, quill });
+
+  function syncHidden() {
+    if (!hidden) return;
+    hidden.value = isQuillEmpty(quill) ? '' : getQuillContent(quill);
   }
+
+  const toolbar = quill.getModule('toolbar');
+  if (toolbar) {
+    toolbar.addHandler('image', () => {
+      pickUploadFile('image/*', async (file) => {
+        const url = await uploadImage(file);
+        if (url) insertQuillEmbed(quill, 'image', url);
+      });
+    });
+    toolbar.addHandler('video', () => {
+      pickUploadFile('video/*', async (file) => {
+        const url = await uploadVideo(file);
+        if (url) insertQuillEmbed(quill, 'localVideo', url);
+      });
+    });
+  }
+
+  // Paste images directly from the clipboard.
+  quill.root.addEventListener('paste', e => {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        e.stopPropagation();
+        uploadImage(file).then(url => { if (url) insertQuillEmbed(quill, 'image', url); });
+        return;
+      }
+    }
+  }, true);
+
+  // Drag/drop images and videos.
+  quill.root.addEventListener('drop', async e => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    for (const file of Array.from(files)) {
+      if (file.type.startsWith('image/')) {
+        e.preventDefault();
+        const url = await uploadImage(file);
+        if (url) insertQuillEmbed(quill, 'image', url);
+      } else if (file.type.startsWith('video/')) {
+        e.preventDefault();
+        const url = await uploadVideo(file);
+        if (url) insertQuillEmbed(quill, 'localVideo', url);
+      }
+    }
+  });
+
+  quill.on('text-change', () => {
+    syncHidden();
+    if (typeof options.onChange === 'function') options.onChange(quill);
+  });
+
+  const initial = options.value !== undefined ? options.value : (hidden ? hidden.value : '');
+  if (initial && String(initial).trim()) setQuillContent(quill, initial);
+  syncHidden();
+  return quill;
 }
 
-document.querySelectorAll('.rich-editor-wrap').forEach(initRichEditor);
+function resetQuillEditor(container) {
+  const quill = quillInstances.get(container);
+  if (!quill) return;
+  quill.setContents([], 'silent');
+  const meta = quillMeta.get(container);
+  if (meta && meta.hidden) meta.hidden.value = '';
+}
 
-/* ── Note management ── */
-document.addEventListener('submit', async e => {
-  const form = e.target.closest('.add-note-form');
-  if (!form) return;
-  e.preventDefault();
-  const content = form.querySelector('input[name=content]')?.value || '';
-  if (!content.trim()) return;
-  const url = form.dataset.url;
+function initQuillEditors(root = document) {
+  if (!window.Quill) return;
+  root.querySelectorAll('[data-quill]').forEach(container => {
+    if (quillInstances.has(container)) return;
+    const wrap = container.closest('.quill-editor-wrap');
+    const hidden = wrap ? wrap.querySelector('input[type="hidden"]') : null;
+    createQuillEditor(container, {
+      hidden,
+      value: hidden ? hidden.value : '',
+      placeholder: container.dataset.placeholder || ''
+    });
+  });
+}
+
+async function toggleNoteQuillEdit(noteCard, contentEl, editBtn, editUrl) {
+  const existing = noteCard._quillEdit;
+  if (!existing) {
+    const host = document.createElement('div');
+    host.className = 'note-quill-edit';
+    const container = document.createElement('div');
+    container.setAttribute('data-quill', '');
+    host.appendChild(container);
+    contentEl.style.display = 'none';
+    contentEl.parentNode.insertBefore(host, contentEl.nextSibling);
+    const quill = createQuillEditor(container, { value: contentEl.innerHTML, placeholder: 'Edit note…' });
+    noteCard._quillEdit = { host, container, quill };
+    editBtn.textContent = 'Save';
+    if (quill) quill.focus();
+    return;
+  }
+  const content = getQuillContent(existing.quill).trim();
+  if (!content) { showToast('Note is empty', 'error'); return; }
+  editBtn.disabled = true;
   try {
-    const r = await fetch(url, {
+    const r = await fetch(editUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content })
     });
     const data = await r.json();
     if (data.ok) {
-      const notesList = form.closest('.run-result-body').querySelector('.notes-list');
-      const div = document.createElement('div');
-      div.className = 'note-card';
-      div.innerHTML = `<div class="note-card-header"><span class="note-time">Just now</span></div><div class="note-content">${data.note.content}</div>`;
-      notesList.appendChild(div);
-      // reset editor
-      const editor = form.querySelector('.rich-editor');
-      const hidden = form.querySelector('input[name=content]');
-      if (editor) { editor.innerHTML = ''; }
-      if (hidden) hidden.value = '';
-      showToast('Note added', 'success');
+      contentEl.innerHTML = content;
+      contentEl.style.display = '';
+      existing.host.remove();
+      noteCard._quillEdit = null;
+      editBtn.textContent = 'Edit';
+      showToast('Note updated', 'success');
+    } else {
+      showToast('Error updating note', 'error');
     }
-  } catch { }
-});
+  } catch { showToast('Error', 'error'); }
+  finally { editBtn.disabled = false; }
+}
+
+window.initQuillEditors = initQuillEditors;
+window.createQuillEditor = createQuillEditor;
+window.resetQuillEditor = resetQuillEditor;
+window.toggleNoteQuillEdit = toggleNoteQuillEdit;
+window.getQuillEditor = (container) => quillInstances.get(container);
+
+initQuillEditors();
+document.addEventListener('DOMContentLoaded', () => initQuillEditors());
 
 /* ── Select all test cases ── */
 document.addEventListener('change', e => {

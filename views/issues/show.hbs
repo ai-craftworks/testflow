@@ -1,4 +1,4 @@
-<div class="page-title-row">
+﻿<div class="page-title-row">
   <div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
       <span class="issue-type-badge {{issueTypeClass issue.type}}">{{issueTypeLabel issue.type}}</span>
@@ -45,7 +45,7 @@
         <td><span class="priority-badge {{priority}}"><span class="priority-dot {{priority}}"></span>{{capitalize priority}}</span></td>
         <td><span class="badge badge-gray">{{typeLabel type}}</span></td>
         <td><span class="status-badge {{status}}">{{capitalize status}}</span></td>
-        <td class="col-group"><span class="text-muted">{{or group_name '—'}}</span></td>
+        <td class="col-group"><span class="text-muted">{{or group_name 'â€”'}}</span></td>
         <td><a href="/projects/{{../project.slug}}/repos/{{repo_slug}}/cases/{{id}}" class="btn btn-ghost btn-sm">Open</a></td>
       </tr>
       {{/each}}
@@ -140,7 +140,7 @@
       <div class="modal modal-xl">
         <div class="modal-header">
           <h2>Edit Debug Step</h2>
-          <button class="modal-close" data-close-modal="modal-edit-step-{{id}}"><i class="bi bi-x-lg"></i></button>
+          <button type="button" class="modal-close" data-close-modal="modal-edit-step-{{id}}"><i class="bi bi-x-lg"></i></button>
         </div>
         <form action="/projects/{{../project.slug}}/issues/{{../issue.id}}/steps/{{id}}/edit" method="POST">
           <div class="modal-body">
@@ -151,37 +151,11 @@
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label">Description</label>
-                <div class="rich-editor-wrap">
-                  <div class="rich-editor-toolbar">
-                    <button type="button" class="toolbar-btn" data-cmd="bold"><b>B</b></button>
-                    <button type="button" class="toolbar-btn" data-cmd="italic"><i>I</i></button>
-                    <button type="button" class="toolbar-btn" data-cmd="underline"><u>U</u></button>
-                    <span class="toolbar-sep"></span>
-                    <button type="button" class="toolbar-btn" data-cmd="insertUnorderedList"><i class="bi bi-list-ul"></i> List</button>
-                    <button type="button" class="toolbar-btn" data-cmd="insertOrderedList">1. List</button>
-                    <span class="toolbar-sep"></span>
-                    <button type="button" class="toolbar-btn" data-cmd="insertImage"><i class="bi bi-image"></i></button>
-                  </div>
-                  <div class="rich-editor" contenteditable="true">{{{description}}}</div>
-                  <input type="hidden" name="description" value="{{description}}">
-                </div>
+                {{> rich-editor name="description" value=description placeholder="Describe the debug step…"}}
               </div>
               <div class="form-group">
                 <label class="form-label">Observation</label>
-                <div class="rich-editor-wrap">
-                  <div class="rich-editor-toolbar">
-                    <button type="button" class="toolbar-btn" data-cmd="bold"><b>B</b></button>
-                    <button type="button" class="toolbar-btn" data-cmd="italic"><i>I</i></button>
-                    <button type="button" class="toolbar-btn" data-cmd="underline"><u>U</u></button>
-                    <span class="toolbar-sep"></span>
-                    <button type="button" class="toolbar-btn" data-cmd="insertUnorderedList"><i class="bi bi-list-ul"></i> List</button>
-                    <button type="button" class="toolbar-btn" data-cmd="insertOrderedList">1. List</button>
-                    <span class="toolbar-sep"></span>
-                    <button type="button" class="toolbar-btn" data-cmd="insertImage"><i class="bi bi-image"></i></button>
-                  </div>
-                  <div class="rich-editor" contenteditable="true">{{{observation}}}</div>
-                  <input type="hidden" name="observation" value="{{observation}}">
-                </div>
+                {{> rich-editor name="observation" value=observation placeholder="What did you observe?"}}
               </div>
             </div>
             <div class="form-group">
@@ -222,7 +196,7 @@
   <div class="modal modal-xl">
     <div class="modal-header">
       <h2>Add Debug Step</h2>
-      <button class="modal-close" data-close-modal="modal-new-step"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-step"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/issues/{{issue.id}}/steps" method="POST">
       <div class="modal-body">
@@ -233,37 +207,11 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Description</label>
-            <div class="rich-editor-wrap">
-              <div class="rich-editor-toolbar">
-                <button type="button" class="toolbar-btn" data-cmd="bold"><b>B</b></button>
-                <button type="button" class="toolbar-btn" data-cmd="italic"><i>I</i></button>
-                <button type="button" class="toolbar-btn" data-cmd="underline"><u>U</u></button>
-                <span class="toolbar-sep"></span>
-                <button type="button" class="toolbar-btn" data-cmd="insertUnorderedList"><i class="bi bi-list-ul"></i> List</button>
-                <button type="button" class="toolbar-btn" data-cmd="insertOrderedList">1. List</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" class="toolbar-btn" data-cmd="insertImage"><i class="bi bi-image"></i></button>
-              </div>
-              <div class="rich-editor" contenteditable="true"></div>
-              <input type="hidden" name="description">
-            </div>
+            {{> rich-editor name="description" placeholder="Describe the debug step…"}}
           </div>
           <div class="form-group">
             <label class="form-label">Observation</label>
-            <div class="rich-editor-wrap">
-              <div class="rich-editor-toolbar">
-                <button type="button" class="toolbar-btn" data-cmd="bold"><b>B</b></button>
-                <button type="button" class="toolbar-btn" data-cmd="italic"><i>I</i></button>
-                <button type="button" class="toolbar-btn" data-cmd="underline"><u>U</u></button>
-                <span class="toolbar-sep"></span>
-                <button type="button" class="toolbar-btn" data-cmd="insertUnorderedList"><i class="bi bi-list-ul"></i> List</button>
-                <button type="button" class="toolbar-btn" data-cmd="insertOrderedList">1. List</button>
-                <span class="toolbar-sep"></span>
-                <button type="button" class="toolbar-btn" data-cmd="insertImage"><i class="bi bi-image"></i></button>
-              </div>
-              <div class="rich-editor" contenteditable="true"></div>
-              <input type="hidden" name="observation">
-            </div>
+            {{> rich-editor name="observation" placeholder="What did you observe?"}}
           </div>
         </div>
         <div class="form-group">
@@ -295,7 +243,7 @@
             <input type="hidden" name="code_language" id="new-step-lang" value="javascript">
           </div>
           <div class="code-editor-wrap">
-            <textarea class="code-editor" name="code_snippet" data-language="javascript" spellcheck="false" rows="10" placeholder="Paste your code here…"></textarea>
+            <textarea class="code-editor" name="code_snippet" data-language="javascript" spellcheck="false" rows="10" placeholder="Paste your code hereâ€¦"></textarea>
           </div>
         </div>
       </div>
@@ -313,7 +261,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h2>New Test Case</h2>
-      <button class="modal-close" data-close-modal="modal-new-issue-case"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-issue-case"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/repos/{{repo.slug}}/cases" method="POST">
       <input type="hidden" name="issue_id" value="{{issue.id}}">
@@ -349,7 +297,7 @@
           <div class="form-group">
             <label class="form-label">Group</label>
             <select class="form-control" name="group_id" data-group-create data-group-url="/projects/{{project.slug}}/repos/{{repo.slug}}/groups">
-              <option value="">— Ungrouped —</option>
+              <option value="">â€” Ungrouped â€”</option>
               {{#each groups}}
               <option value="{{id}}">{{name}}</option>
               {{/each}}
@@ -404,7 +352,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h2>Edit Issue</h2>
-      <button class="modal-close" data-close-modal="modal-edit-issue"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-edit-issue"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/issues/{{issue.id}}/edit" method="POST">
       <div class="modal-body">
@@ -441,9 +389,9 @@
         </div>
       </div>
       <div class="modal-footer">
-        <form action="/projects/{{project.slug}}/issues/{{issue.id}}/delete" method="POST" style="margin-right:auto">
-          <button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete this issue and all debug steps?">Delete Issue</button>
-        </form>
+        <button type="submit" formaction="/projects/{{project.slug}}/issues/{{issue.id}}/delete" formmethod="POST"
+          class="btn btn-danger btn-sm" style="margin-right:auto"
+          data-confirm="Delete this issue and all debug steps?">Delete Issue</button>
         <button type="button" class="btn btn-secondary" data-close-modal="modal-edit-issue">Cancel</button>
         <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
@@ -452,11 +400,6 @@
 </div>
 
 <script>
-// Init all rich editors on page load
-document.querySelectorAll('.rich-editor-wrap').forEach(wrap => {
-  if (typeof initRichEditor === 'function') initRichEditor(wrap);
-});
-
 // Code language selector syncs to hidden input
 document.querySelectorAll('.code-lang-select').forEach(sel => {
   sel.addEventListener('change', function() {

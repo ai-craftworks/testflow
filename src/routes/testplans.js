@@ -85,8 +85,25 @@ router.get('/:planId', (req, res) => {
     GROUP BY tr.id ORDER BY tr.created_at DESC
   `).all(plan.id);
 
+  // Group plan cases by test group (Ungrouped first, then groups by name),
+  // preserving the plan's sort order inside each group.
+  const groups = db.prepare('SELECT id, name FROM test_groups WHERE repository_id = ? ORDER BY name').all(c.repo.id);
+  const planCases = [];
+  const pushCaseGroup = (items, name) => {
+    if (!items.length) return;
+    items.forEach((tc, index) => {
+      tc.groupStart = index === 0;
+      tc.groupName = name;
+      tc.groupCount = items.length;
+      planCases.push(tc);
+    });
+  };
+  pushCaseGroup(cases.filter(tc => !tc.group_id), 'Ungrouped');
+  groups.forEach(g => pushCaseGroup(cases.filter(tc => String(tc.group_id) === String(g.id)), g.name));
+  planCases.forEach((tc, index) => { tc.sno = index + 1; });
+
   db.close();
-  res.render('testplans/show', { project: c.project, repo: c.repo, plan, cases, runs, title: plan.name });
+  res.render('testplans/show', { project: c.project, repo: c.repo, plan, cases, planCases, runs, title: plan.name });
 });
 
 // Edit plan form

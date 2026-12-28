@@ -1,4 +1,4 @@
-<div class="page-title-row">
+﻿<div class="page-title-row">
   <div>
     <h1>{{repo.name}}</h1>
     {{#if repo.description}}<p>{{repo.description}}</p>{{/if}}
@@ -124,8 +124,8 @@
               <td><span class="priority-badge {{priority}}"><span class="priority-dot {{priority}}"></span>{{capitalize priority}}</span></td>
               <td><span class="badge badge-gray">{{typeLabel type}}</span></td>
               <td><span class="status-badge {{status}}">{{capitalize status}}</span></td>
-              <td class="col-group"><span class="text-muted">{{or group_name '—'}}</span></td>
-              <td class="col-tags">{{#if tags}}<span class="case-tags text-muted" title="{{tags}}">{{tags}}</span>{{else}}<span class="text-muted">—</span>{{/if}}</td>
+              <td class="col-group"><span class="text-muted">{{or group_name 'â€”'}}</span></td>
+              <td class="col-tags">{{#if tags}}<span class="case-tags text-muted" title="{{tags}}">{{tags}}</span>{{else}}<span class="text-muted">â€”</span>{{/if}}</td>
               <td class="col-actions">
                 <div class="btn-group">
                   <a href="/projects/{{../project.slug}}/repos/{{../repo.slug}}/cases/{{id}}/edit" class="btn btn-ghost btn-icon btn-sm" title="Edit"><i class="bi bi-pencil"></i></a>
@@ -155,8 +155,8 @@
                 </select>
               </td>
               <td class="col-group">
-                <select class="form-control" id="inline-case-group">
-                  <option value="">— No Group —</option>
+                <select class="form-control" id="inline-case-group" data-group-create data-group-url="/projects/{{project.slug}}/repos/{{repo.slug}}/groups">
+                  <option value="">â€” No Group â€”</option>
                   {{#each groups}}
                   <option value="{{id}}">{{name}}</option>
                   {{/each}}
@@ -231,8 +231,8 @@
           <tr>
             <td class="col-order">{{add @index 1}}</td>
             <td><a href="/projects/{{../project.slug}}/repos/{{../repo.slug}}/runs/{{id}}" style="font-weight:500">{{name}}</a></td>
-            <td style="color:var(--text-2);font-size:0.85rem">{{or plan_name '—'}}</td>
-            <td>{{#if environment}}<span class="env-badge env-{{envClass environment}}">{{environment}}</span>{{else}}<span style="color:var(--text-3)">—</span>{{/if}}</td>
+            <td style="color:var(--text-2);font-size:0.85rem">{{or plan_name 'â€”'}}</td>
+            <td>{{#if environment}}<span class="env-badge env-{{envClass environment}}">{{environment}}</span>{{else}}<span style="color:var(--text-3)">â€”</span>{{/if}}</td>
             <td style="min-width:120px">
               <div style="display:flex;align-items:center;gap:8px">
                 <div class="progress-bar" style="flex:1;height:5px">
@@ -306,7 +306,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h2>New Issue</h2>
-      <button class="modal-close" data-close-modal="modal-new-repo-issue"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-repo-issue"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/issues" method="POST">
       <input type="hidden" name="repository_id" value="{{repo.id}}">
@@ -328,7 +328,7 @@
         </div>
         <div class="form-group">
           <label class="form-label">Description</label>
-          <textarea class="form-control" name="description" rows="3" placeholder="Describe the issue…"></textarea>
+          <textarea class="form-control" name="description" rows="3" placeholder="Describe the issueâ€¦"></textarea>
         </div>
       </div>
       <div class="modal-footer">
@@ -344,7 +344,7 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h2>New Test Case</h2>
-      <button class="modal-close" data-close-modal="modal-new-case"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-case"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/repos/{{repo.slug}}/cases" method="POST">
       <div class="modal-body">
@@ -378,8 +378,8 @@
         <div class="form-row">
           <div class="form-group">
             <label class="form-label">Group</label>
-            <select class="form-control" name="group_id">
-              <option value="">— Ungrouped —</option>
+            <select class="form-control" name="group_id" data-group-create data-group-url="/projects/{{project.slug}}/repos/{{repo.slug}}/groups">
+              <option value="">â€” Ungrouped â€”</option>
               {{#each groups}}
               <option value="{{id}}">{{name}}</option>
               {{/each}}
@@ -433,20 +433,20 @@
   <div class="modal modal-lg">
     <div class="modal-header">
       <h2><i class="bi bi-file-earmark-pdf"></i> Export Test Cases</h2>
-      <button class="modal-close" data-close-modal="modal-export-cases"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-export-cases"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/repos/{{repo.slug}}/cases/export/pdf" method="GET" target="_blank" id="export-cases-form">
       <input type="hidden" name="scope" value="selected">
       <div class="modal-body export-modal-body">
         <p class="form-hint" style="margin:0 0 12px">Pick the test cases to include, or export every test case grouped by its test group.</p>
         <div class="export-toolbar">
-          <input type="search" class="form-control" id="export-case-search" placeholder="Search test cases…" aria-label="Search test cases">
+          <input type="search" class="form-control" id="export-case-search" placeholder="Search test casesâ€¦" aria-label="Search test cases">
           <button type="button" class="btn btn-secondary btn-sm" id="export-select-all">Select all</button>
           <button type="button" class="btn btn-secondary btn-sm" id="export-clear-all">Clear</button>
         </div>
         <div class="export-summary">
           <span id="export-selected-count">0 selected</span>
-          <span class="text-muted">·</span>
+          <span class="text-muted">Â·</span>
           <span>{{testCases.length}} cases in this repository</span>
         </div>
         <div class="export-groups" id="export-groups"></div>
@@ -471,7 +471,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2>Edit Repository</h2>
-      <button class="modal-close" data-close-modal="modal-edit-repo"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-edit-repo"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/repos/{{repo.slug}}/edit" method="POST">
       <div class="modal-body">
@@ -500,7 +500,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2>Manage Groups</h2>
-      <button class="modal-close" data-close-modal="modal-manage-groups"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-manage-groups"><i class="bi bi-x-lg"></i></button>
     </div>
     <div class="modal-body">
       {{#if groups.length}}

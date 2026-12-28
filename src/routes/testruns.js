@@ -18,9 +18,11 @@ router.get('/new', (req, res) => {
 
   const plans = db.prepare('SELECT * FROM test_plans WHERE repository_id = ? AND status = ? ORDER BY name').all(c.repo.id, 'active');
 
-  // Add after getting plans:
-  const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(c.repo.project_id);
-  const projectIssues = db.prepare("SELECT * FROM issues WHERE project_id = ? AND status NOT IN ('closed','wont_fix') ORDER BY type, title").all(c.repo.project_id);
+  const repoIssues = db.prepare(`
+    SELECT * FROM issues
+    WHERE repository_id = ? AND status NOT IN ('closed','wont_fix')
+    ORDER BY type, title
+  `).all(c.repo.id);
 
   const testCases = db.prepare(`
     SELECT tc.*, tg.name as group_name FROM test_cases tc
@@ -38,7 +40,7 @@ router.get('/new', (req, res) => {
     cases: testCases.filter(c => String(c.group_id) === String(g.id))
   })).filter(g => g.cases.length > 0);
 
-  res.render('testruns/new', { project: c.project, repo: c.repo, plans, testCases, groups, ungroupedCases, groupedCases, projectIssues, title: 'New Test Run' });
+  res.render('testruns/new', { project: c.project, repo: c.repo, plans, testCases, groups, ungroupedCases, groupedCases, repoIssues, title: 'New Test Run' });
 });
 
 // Create run
@@ -65,8 +67,11 @@ router.post('/', (req, res) => {
   // After caseIds.forEach(id => insertResult.run(runId, id));
   let issueIds = req.body.issue_ids || [];
   if (!Array.isArray(issueIds)) issueIds = [issueIds];
+  const validIssue = db.prepare('SELECT id FROM issues WHERE id = ? AND repository_id = ?');
   const insertIssue = db.prepare('INSERT OR IGNORE INTO test_run_issues (test_run_id, issue_id) VALUES (?,?)');
-  issueIds.forEach(id => insertIssue.run(runId, id));
+  issueIds.forEach(id => {
+    if (validIssue.get(id, c.repo.id)) insertIssue.run(runId, id);
+  });
 
   db.close();
   res.redirect(`/projects/${req.params.projectSlug}/repos/${req.params.repoSlug}/runs/${runId}`);
@@ -86,7 +91,8 @@ router.get('/:runId', (req, res) => {
   if (!run) { db.close(); return res.status(404).render('404', { title: 'Not Found' }); }
 
   const results = db.prepare(`
-    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.description as case_description,
+    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.group_id,
+           tc.description as case_description, tc.preconditions, tc.tags,
            tc.steps, tc.expected_result, tg.name as group_name
     FROM test_run_results trr
     JOIN test_cases tc ON tc.id = trr.test_case_id
@@ -96,9 +102,39 @@ router.get('/:runId', (req, res) => {
     ORDER BY CASE WHEN tpc.sort_order IS NULL THEN 9999 ELSE tpc.sort_order END, tc.priority, tc.title
   `).all(run.id);
 
+  const notesStmt = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at');
+  const caseIssuesStmt = db.prepare(`
+    SELECT i.*
+    FROM test_case_issues tci
+    JOIN issues i ON i.id = tci.issue_id
+    WHERE tci.test_case_id = ?
+    ORDER BY i.type, i.title
+  `);
   results.forEach(r => {
-    r.notes = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at').all(r.id);
+    r.notes = notesStmt.all(r.id);
+    r.issues = caseIssuesStmt.all(r.test_case_id);
+    r.stepsList = r.steps
+      ? String(r.steps).split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)
+      : [];
+    r.tagsList = r.tags
+      ? String(r.tags).split(',').map(tag => tag.trim()).filter(Boolean)
+      : [];
   });
+
+  // Group results by test group (Ungrouped first, then groups by name).
+  const groups = db.prepare('SELECT id, name FROM test_groups WHERE repository_id = ? ORDER BY name').all(c.repo.id);
+  const groupedResults = [];
+  const pushGroup = (items, name) => {
+    if (!items.length) return;
+    items.forEach((item, index) => {
+      item.groupStart = index === 0;
+      item.groupHeaderName = name;
+      item.groupHeaderCount = items.length;
+      groupedResults.push(item);
+    });
+  };
+  pushGroup(results.filter(r => !r.group_id), 'Ungrouped');
+  groups.forEach(g => pushGroup(results.filter(r => String(r.group_id) === String(g.id)), g.name));
 
   const runNotes = db.prepare('SELECT * FROM test_run_run_notes WHERE test_run_id = ? ORDER BY created_at').all(run.id);
 
@@ -121,7 +157,7 @@ router.get('/:runId', (req, res) => {
   };
 
   db.close();
-  res.render('testruns/show', { project: c.project, repo: c.repo, run, results, runNotes, linkedIssues, statusCounts, title: run.name });
+  res.render('testruns/show', { project: c.project, repo: c.repo, run, results: groupedResults, runNotes, linkedIssues, statusCounts, title: run.name });
 });
 
 // PDF export
@@ -138,7 +174,8 @@ router.get('/:runId/pdf', (req, res) => {
   if (!run) { db.close(); return res.status(404).send('Not found'); }
 
   const results = db.prepare(`
-    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.description as case_description,
+    SELECT trr.*, tc.title, tc.priority, tc.type, tc.url, tc.group_id,
+           tc.description as case_description, tc.preconditions, tc.tags,
            tc.steps, tc.expected_result, tg.name as group_name
     FROM test_run_results trr
     JOIN test_cases tc ON tc.id = trr.test_case_id
@@ -147,11 +184,49 @@ router.get('/:runId/pdf', (req, res) => {
     ORDER BY tg.name, tc.priority, tc.title
   `).all(run.id);
 
+  const pdfNotesStmt = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at');
+  const pdfCaseIssuesStmt = db.prepare(`
+    SELECT i.*
+    FROM test_case_issues tci
+    JOIN issues i ON i.id = tci.issue_id
+    WHERE tci.test_case_id = ?
+    ORDER BY i.type, i.title
+  `);
   results.forEach(r => {
-    r.notes = db.prepare('SELECT * FROM test_run_notes WHERE test_run_result_id = ? ORDER BY created_at').all(r.id);
+    r.notes = pdfNotesStmt.all(r.id);
+    r.issues = pdfCaseIssuesStmt.all(r.test_case_id);
+    r.stepsList = r.steps
+      ? String(r.steps).split(/\r?\n/).map(line => line.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean)
+      : [];
+    r.tagsList = r.tags
+      ? String(r.tags).split(',').map(tag => tag.trim()).filter(Boolean)
+      : [];
   });
 
   const runNotes = db.prepare('SELECT * FROM test_run_run_notes WHERE test_run_id = ? ORDER BY created_at').all(run.id);
+
+  const linkedIssues = db.prepare(`
+    SELECT i.*, p.slug as project_slug
+    FROM test_run_issues tri
+    JOIN issues i ON i.id = tri.issue_id
+    JOIN projects p ON p.id = i.project_id
+    WHERE tri.test_run_id = ?
+    ORDER BY i.type, i.title
+  `).all(run.id);
+
+  const pdfGroups = db.prepare('SELECT id, name FROM test_groups WHERE repository_id = ? ORDER BY name').all(c.repo.id);
+  const groupedResults = [];
+  const pushPdfGroup = (items, name) => {
+    if (!items.length) return;
+    items.forEach((item, index) => {
+      item.groupStart = index === 0;
+      item.groupHeaderName = name;
+      item.groupHeaderCount = items.length;
+      groupedResults.push(item);
+    });
+  };
+  pushPdfGroup(results.filter(r => !r.group_id), 'Ungrouped');
+  pdfGroups.forEach(g => pushPdfGroup(results.filter(r => String(r.group_id) === String(g.id)), g.name));
 
   const statusCounts = {
     total: results.length,
@@ -163,7 +238,10 @@ router.get('/:runId/pdf', (req, res) => {
   };
 
   db.close();
-  res.render('testruns/pdf', { project: c.project, repo: c.repo, run, results, runNotes, statusCounts, layout: false, title: run.name });
+  res.render('testruns/pdf', {
+    project: c.project, repo: c.repo, run, results: groupedResults, runNotes, linkedIssues,
+    statusCounts, generatedAt: new Date().toISOString(), layout: false, title: run.name,
+  });
 });
 
 // Update result status

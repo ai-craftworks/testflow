@@ -1,4 +1,4 @@
-<div class="page-title-row">
+﻿<div class="page-title-row">
   <div style="display:flex;align-items:center;gap:12px">
     <div style="width:14px;height:14px;border-radius:50%;background:{{project.color}};flex-shrink:0"></div>
     <div>
@@ -110,7 +110,7 @@
       <div class="modal">
         <div class="modal-header">
           <h2>Edit Repository</h2>
-          <button class="modal-close" data-close-modal="modal-edit-repo-{{id}}"><i class="bi bi-x-lg"></i></button>
+          <button type="button" class="modal-close" data-close-modal="modal-edit-repo-{{id}}"><i class="bi bi-x-lg"></i></button>
         </div>
         <form action="/projects/{{../project.slug}}/repos/{{slug}}/edit" method="POST">
           <div class="modal-body">
@@ -149,7 +149,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2>Edit Project</h2>
-      <button class="modal-close" data-close-modal="modal-edit-project"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-edit-project"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/edit" method="POST">
       <div class="modal-body">
@@ -184,7 +184,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2>New Repository</h2>
-      <button class="modal-close" data-close-modal="modal-new-repo"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-repo"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects/{{project.slug}}/repos" method="POST">
       <div class="modal-body">

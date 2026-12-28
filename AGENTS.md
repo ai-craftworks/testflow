@@ -38,7 +38,7 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 - Templates live in `views/<entity>/`, layout in `views/layouts/main.hbs`, partials auto-register from `views/partials/`. Handlebars helpers are defined in the `helpers` object in `src/app.js`; add new ones there.
 - Frontend is vanilla ES2020 with no bundler. Shared behavior is in `public/js/main.js`, but page-specific JS (CodeMirror/Prism init, PDF autoprint) is inline in `.hbs` files — check both when changing frontend behavior.
 - Styling is a custom design system: reuse the CSS variables/classes at the top of `public/css/main.css` rather than adding a framework.
-- Rich-text notes use `document.execCommand`; hidden inputs are synced on `input`. Images upload via `/upload/image` (≤10 MB) and videos via `/upload/video` (≤200 MB) into `public/images/uploads/`.
+- Rich-text editors use **Quill 2** served locally from `public/vendor/quill/` (no CDN). Markup is `views/partials/rich-editor.hbs` (`[data-quill]` editor + hidden input); `public/js/main.js` auto-initialises them, syncs semantic HTML into the hidden input, and handles image/video uploads, paste/drop, and inline note editing. Images upload via `/upload/image` (≤10 MB) and videos via `/upload/video` (≤200 MB) into `public/images/uploads/`.
 - "PDF export" is just an HTML print view (there is no PDF library): `/runs/:id/pdf` and `/cases/export/pdf` (supports `?scope=all` or `?scope=selected&ids=1&ids=2`), both with `?autoprint=1` support.
 
 ## Settings, themes and typography
@@ -54,5 +54,5 @@ npm run seed       # demo data; only works on an empty DB (run reset-db first)
 
 - No auth by design — local/trusted use only. Don't expose publicly.
 - UI depends on CDN assets (Google Fonts, Bootstrap Icons, CodeMirror, Prism), so features degrade offline.
-- Domains present in code but missing from `development.md`: `issues` (project- or repository-scoped via `repository_id`) + `debug_steps`, linked run issues (`test_run_issues`), linked issue test cases (`test_case_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
+- Domains present in code but missing from `development.md`: `issues` (repository-scoped via `repository_id`; legacy `repository_id IS NULL` rows remain viewable but are hidden from issue lists and new-run issue linking) + `debug_steps`, linked run issues (`test_run_issues`), linked issue test cases (`test_case_issues`), run-level notes (`test_run_run_notes`), run environment/browser/URL fields, video uploads, and the project-wide runs page. Trust the code over that doc.
 - `development.md` is still useful for the schema overview, helper list, and CSS/component conventions.

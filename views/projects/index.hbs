@@ -1,4 +1,4 @@
-<div class="page-title-row">
+﻿<div class="page-title-row">
   <div>
     <h1>Projects</h1>
     <p style="color:var(--text-2);margin-top:4px;font-size:0.9rem;">Manage your test case projects and repositories</p>
@@ -42,7 +42,7 @@
     <div class="modal">
       <div class="modal-header">
         <h2>Edit Project</h2>
-        <button class="modal-close" data-close-modal="modal-edit-project-{{id}}"><i class="bi bi-x-lg"></i></button>
+        <button type="button" class="modal-close" data-close-modal="modal-edit-project-{{id}}"><i class="bi bi-x-lg"></i></button>
       </div>
       <form action="/projects/{{slug}}/edit" method="POST">
         <div class="modal-body">
@@ -89,7 +89,7 @@
   <div class="modal">
     <div class="modal-header">
       <h2>New Project</h2>
-      <button class="modal-close" data-close-modal="modal-new-project"><i class="bi bi-x-lg"></i></button>
+      <button type="button" class="modal-close" data-close-modal="modal-new-project"><i class="bi bi-x-lg"></i></button>
     </div>
     <form action="/projects" method="POST">
       <div class="modal-body">
